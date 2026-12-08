@@ -1,0 +1,75 @@
+# Konverta
+
+Aplikasi Android untuk mengubah format file langsung di HP, tanpa internet dan tanpa unggah ke mana pun.
+Konsepnya meniru [Filee](https://github.com/KnifeLemon/Filee) (MIT): pilih file, lalu ketuk format di **donat** yang muncul.
+
+## Fitur
+
+| Dari | Ke |
+|---|---|
+| **Video** (MP4, MOV, MKV, WEBM, 3GP, …) | MP3 (192 / 128 kbps), M4A, MP4 (H.264), MP4 720p, Kompres (720p ±1,5 Mbps), GIF (15 detik pertama, 10 fps, lebar 480 px) |
+| **Audio** (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, AMR, …) | MP3 (192 / 128 kbps), M4A |
+| **Foto** (JPG, PNG, WEBP, HEIC, GIF, BMP, AVIF\*) | JPG, PNG, WEBP, HEIC\*\*, Kecilkan (1920 px), PDF (semua foto digabung jadi satu PDF) |
+| **PDF** | PNG atau JPG per halaman (±150 dpi) |
+| **TXT** | PDF (A4) |
+| **DOCX** | PDF atau TXT (teksnya saja, tanpa gambar dan format) |
+
+\* HEIC/AVIF terbaca di Android 9+ (AVIF di Android 12+).
+\*\* Simpan HEIC butuh Android 9+ dan HP yang punya encoder HEVC.
+
+- Buka file lewat tombol **Pilih file**, atau dari Galeri / File Manager / WhatsApp: **Bagikan → Konverta** (bisa banyak file sekaligus).
+- Hasil disimpan di **Download/Konverta**, dan bisa langsung dibuka atau dibagikan dari aplikasi.
+- Minimal Android 8.0.
+
+## Cara mendapatkan APK
+
+### Lewat GitHub (tanpa install apa pun di komputer)
+
+1. Buat repository baru di GitHub, lalu unggah seluruh isi folder ini (termasuk folder `.github`).
+2. Buka tab **Actions**. Workflow **Build APK** jalan otomatis (±8–12 menit).
+3. Setelah selesai (centang hijau), buka run tersebut, lalu unduh **Konverta-APK** di bagian *Artifacts*. Isinya file ZIP berisi `Konverta-<nomor>.apk`.
+4. Kirim APK ke HP, buka, lalu izinkan *Instal aplikasi tidak dikenal* bila diminta.
+
+### Lewat Android Studio
+
+1. Buka folder ini di Android Studio (Ladybug atau lebih baru).
+2. Biarkan Gradle sync selesai. NDK dan CMake akan diunduh otomatis bila belum ada.
+3. Pilih **Build → Build App Bundle(s) / APK(s) → Build APK(s)**, atau tekan ▶ dengan HP tersambung lewat USB.
+
+Dari terminal: `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
+
+> APK rilis ditandatangani dengan *debug key* supaya bisa langsung dipasang. Setiap mesin build punya debug key sendiri,
+> jadi untuk memperbarui dari APK hasil build mesin lain, aplikasi lama perlu dihapus dulu.
+> Untuk Play Store, buat keystore sendiri dan ganti `signingConfig` di `app/build.gradle.kts`.
+
+## Cara kerja
+
+- **MP3**: suara di-*decode* dengan MediaCodec bawaan Android, lalu di-*encode* dengan [LAME](https://lame.sourceforge.io/) 3.99.5
+  yang ikut dikompilasi dari `app/src/main/cpp/lame` (Android tidak punya encoder MP3 sendiri).
+- **M4A, MP4, 720p, Kompres**: [Media3 Transformer](https://developer.android.com/media/media3/transformer) memakai encoder hardware HP.
+- **GIF**: frame diambil dengan MediaMetadataRetriever, lalu ditulis oleh `GifEncoder.java` (palet 256 warna per frame, median cut).
+- **Foto**: ImageDecoder / BitmapFactory, HeifWriter untuk HEIC, PdfDocument untuk PDF.
+- **PDF → gambar**: PdfRenderer bawaan Android.
+- **DOCX**: teks dibaca dari `word/document.xml` oleh `DocxText.java`.
+
+## Struktur
+
+```
+app/src/main/
+  cpp/                 LAME + pembungkus JNI (mp3enc.c, mp3_jni.c, CMakeLists.txt)
+  java/com/musacmyk/konverta/
+    MainActivity.kt    pintu masuk, menerima "Bagikan"
+    MainViewModel.kt   status dan antrean konversi
+    model/Formats.kt   jenis file dan daftar irisan donat
+    convert/           semua konverter + penyimpanan ke Download
+    ui/                tampilan Compose, donat, tema
+.github/workflows/build-apk.yml   build APK otomatis
+```
+
+Menambah format: tambahkan entri di `Action` (`model/Formats.kt`), lalu tangani di `Converters.convertOne`.
+
+## Lisensi
+
+- Kode Konverta: MIT.
+- LAME (`app/src/main/cpp/lame`): LGPL 2. Lihat `app/src/main/cpp/lame/COPYING`. LAME dibangun sebagai library terpisah (`libmp3lame.so`).
+- Konsep dan desain donat terinspirasi Filee © Myeonggu Kim (KnifeLemon), MIT. Konverta bukan aplikasi resmi Filee.

@@ -1,0 +1,281 @@
+package com.musacmyk.konverta.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.text.format.Formatter
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.musacmyk.konverta.MainViewModel
+import com.musacmyk.konverta.convert.MediaConvert
+import com.musacmyk.konverta.convert.OutputStore
+import com.musacmyk.konverta.model.Action
+import com.musacmyk.konverta.model.InputFile
+import com.musacmyk.konverta.model.Kind
+import com.musacmyk.konverta.model.ResultItem
+
+@Composable
+fun KonvertaApp(vm: MainViewModel, onPickFiles: () -> Unit) {
+    val state by vm.state.collectAsState()
+    val view = LocalView.current
+    DisposableEffect(state.working) {
+        view.keepScreenOn = state.working
+        onDispose { view.keepScreenOn = false }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().systemBarsPadding(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item { Header() }
+
+            if (state.files.isEmpty()) {
+                item { PickCard(onPickFiles) }
+            } else {
+                item {
+                    FilesCard(
+                        files = state.files,
+                        enabled = !state.working,
+                        onChange = onPickFiles,
+                        onClear = vm::clearInputs,
+                    )
+                }
+                if (state.actions.isNotEmpty()) {
+                    item {
+                        val centerTitle = if (state.working) "${(state.progress * 100).toInt()}%" else "${state.files.size}"
+                        val centerSub = when {
+                            state.working -> state.running?.let { it.label + if (it.sub.isNotEmpty()) " " + it.sub else "" } ?: ""
+                            state.files.size == 1 -> "file · ketuk format"
+                            else -> "file · ketuk format"
+                        }
+                        Donut(
+                            actions = state.actions,
+                            enabled = !state.working,
+                            progress = if (state.working) state.progress else null,
+                            running = state.running,
+                            centerTitle = centerTitle,
+                            centerSub = centerSub,
+                            onPick = vm::convert,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                    }
+                    item { Hints(state.actions, state.working, state.status, vm::cancel) }
+                }
+            }
+
+            state.notice?.let { notice ->
+                item {
+                    Text(notice, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+
+            if (state.errors.isNotEmpty()) {
+                item { ErrorCard(state.errors) }
+            }
+
+            if (state.results.isNotEmpty()) {
+                item {
+                    Text(
+                        "Hasil · Download/${OutputStore.FOLDER}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                items(state.results) { ResultRow(it) }
+            }
+
+            item { Footer() }
+        }
+    }
+}
+
+@Composable
+private fun Header() {
+    Column {
+        Text("Konverta", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text(
+            "Pilih file, ketuk format, selesai. Semua diproses di HP, tanpa internet.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+        )
+    }
+}
+
+@Composable
+private fun PickCard(onPickFiles: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Mau ubah file apa?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Button(onClick = onPickFiles) { Text("Pilih file") }
+            Text(
+                "Atau dari Galeri / File Manager: tekan Bagikan → Konverta.\n" +
+                    "Video & audio → MP3, M4A, MP4, kompres, GIF\n" +
+                    "Foto → JPG, PNG, WEBP, HEIC, PDF\n" +
+                    "PDF → gambar · TXT/DOCX → PDF",
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FilesCard(files: List<InputFile>, enabled: Boolean, onChange: () -> Unit, onClear: () -> Unit) {
+    val context = LocalContext.current
+    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            files.take(4).forEach { f ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(kindLabel(f.kind), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(56.dp))
+                    Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (f.size > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(Formatter.formatShortFileSize(context, f.size), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            if (files.size > 4) Text("dan ${files.size - 4} file lainnya", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                FilledTonalButton(onClick = onChange, enabled = enabled) { Text("Ganti file") }
+                TextButton(onClick = onClear, enabled = enabled) { Text("Kosongkan") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Hints(actions: List<Action>, working: Boolean, status: String, onCancel: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (working) {
+            Text(status, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = onCancel) { Text("Batal") }
+        } else {
+            val notes = buildList {
+                if (Action.GIF in actions) add("GIF: ${MediaConvert.GIF_MAX_SECONDS} detik pertama, ${MediaConvert.GIF_FPS} fps.")
+                if (Action.COMPRESS in actions) add("Kompres: maks. 720p, ±1,5 Mbps.")
+                if (Action.IMAGES_PDF in actions) add("PDF menggabungkan semua foto sesuai urutan pilih.")
+                if (Action.DOCX_PDF in actions) add("DOCX: hanya teksnya, tanpa gambar & format.")
+            }
+            notes.forEach {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorCard(errors: List<String>) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Ada yang gagal", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
+            errors.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer) }
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(item: ResultItem) {
+    val context = LocalContext.current
+    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            TextButton(onClick = { open(context, item) }) { Text("Buka") }
+            TextButton(onClick = { share(context, item) }) { Text("Bagikan") }
+        }
+    }
+}
+
+@Composable
+private fun Footer() {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "Hasil disimpan di Download/${OutputStore.FOLDER}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "Terinspirasi Filee (MIT) · MP3 oleh LAME (LGPL)",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+        )
+    }
+}
+
+private fun kindLabel(kind: Kind) = when (kind) {
+    Kind.VIDEO -> "Video"
+    Kind.AUDIO -> "Audio"
+    Kind.IMAGE -> "Foto"
+    Kind.PDF -> "PDF"
+    Kind.TEXT -> "Teks"
+    Kind.DOCX -> "DOCX"
+    Kind.OTHER -> "?"
+}
+
+private fun open(context: Context, item: ResultItem) {
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(item.uri, item.mime)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "Tidak ada aplikasi untuk membuka file ini", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun share(context: Context, item: ResultItem) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType(item.mime)
+        .putExtra(Intent.EXTRA_STREAM, item.uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(Intent.createChooser(send, "Bagikan ${item.name}"))
+}

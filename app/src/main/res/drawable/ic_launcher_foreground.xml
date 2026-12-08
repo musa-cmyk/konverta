@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three-slice donut, after Filee's format donut. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M55.19,37.04 A17,17 0 0,1 69.28,61.45" android:strokeColor="#534AB7" android:strokeWidth="11" android:strokeLineCap="round" />
+    <path android:pathData="M68.09,63.51 A17,17 0 0,1 39.91,63.51" android:strokeColor="#7F77DD" android:strokeWidth="11" android:strokeLineCap="round" />
+    <path android:pathData="M38.72,61.45 A17,17 0 0,1 52.81,37.04" android:strokeColor="#1D9E75" android:strokeWidth="11" android:strokeLineCap="round" />
+</vector>
