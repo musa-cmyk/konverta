@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -202,9 +203,23 @@ object MediaConvert {
         videoBitrate: Int? = null,
         onProgress: (Float) -> Unit,
     ) {
-        val effects = if (!audioOnly && shortSide != null) {
+        val effects: List<Effect> = if (!audioOnly && shortSide != null) {
             val info = withContext(Dispatchers.IO) { videoInfo(context, input) }
-            if (min(info.width, info.height) > shortSide) listOf(Presentation.createForShortSide(shortSide)) else emptyList()
+            // Size as the video is shown (portrait phone videos are stored landscape + rotation).
+            var w = info.width
+            var h = info.height
+            if (info.rotation == 90 || info.rotation == 270) {
+                val t = w
+                w = h
+                h = t
+            }
+            val short = min(w, h)
+            if (short > shortSide) {
+                val s = shortSide.toFloat() / short
+                val outW = max(2, (w * s / 2).roundToInt() * 2)
+                val outH = max(2, (h * s / 2).roundToInt() * 2)
+                listOf(Presentation.createForWidthAndHeight(outW, outH, Presentation.LAYOUT_SCALE_TO_FIT))
+            } else emptyList()
         } else emptyList()
 
         withContext(Dispatchers.Main) {
