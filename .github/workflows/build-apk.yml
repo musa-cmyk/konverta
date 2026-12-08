@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,3 +38,14 @@ jobs:
         with:
           name: Konverta-APK
           path: out/*.apk
+
+      # The newest APK on the Releases page, easy to download straight from a phone.
+      - name: Publish to Releases
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Konverta build ${{ github.run_number }}
+          body: APK otomatis dari commit ${{ github.sha }}. Unduh file .apk di bawah, buka di HP, lalu izinkan instal dari sumber ini.
+          make_latest: true
+          files: out/*.apk

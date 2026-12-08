@@ -23,11 +23,15 @@ Konsepnya meniru [Filee](https://github.com/KnifeLemon/Filee) (MIT): pilih file,
 
 ## Cara mendapatkan APK
 
-### Lewat GitHub (tanpa install apa pun di komputer)
+### Paling mudah
+
+Buka **[Releases → Latest](https://github.com/musa-cmyk/konverta/releases/latest)** dari HP, unduh file `.apk`, lalu pasang.
+
+### Lewat GitHub (build sendiri, tanpa install apa pun di komputer)
 
 1. Buat repository baru di GitHub, lalu unggah seluruh isi folder ini (termasuk folder `.github`).
 2. Buka tab **Actions**. Workflow **Build APK** jalan otomatis (±8–12 menit).
-3. Setelah selesai (centang hijau), buka run tersebut, lalu unduh **Konverta-APK** di bagian *Artifacts*. Isinya file ZIP berisi `Konverta-<nomor>.apk`.
+3. Setelah selesai (centang hijau), APK muncul di halaman **Releases**. File ZIP-nya juga ada di bagian *Artifacts* run tersebut.
 4. Kirim APK ke HP, buka, lalu izinkan *Instal aplikasi tidak dikenal* bila diminta.
 
 ### Lewat Android Studio
