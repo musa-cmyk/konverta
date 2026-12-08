@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- heifwriter needs Android 9; ImageConvert.writeHeic only runs there. -->
+    <uses-sdk tools:overrideLibrary="androidx.heifwriter" />
 
     <!-- Only Android 8–9 need this to save into Download/Konverta; newer versions use MediaStore. -->
     <uses-permission
