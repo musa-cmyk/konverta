@@ -7,6 +7,8 @@ plugins {
 android {
     namespace = "com.musacmyk.konverta"
     compileSdk = 35
+    // CI passes -PndkVersion=<NDK already on the runner>; Android Studio uses this default.
+    ndkVersion = providers.gradleProperty("ndkVersion").getOrElse("27.0.12077973")
 
     defaultConfig {
         applicationId = "com.musacmyk.konverta"

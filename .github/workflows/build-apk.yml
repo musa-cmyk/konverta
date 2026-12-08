@@ -21,7 +21,10 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
+          NDK_VERSION="$(basename "$NDK_DIR")"
+          echo "Using NDK $NDK_VERSION"
+          ./gradlew assembleRelease --stacktrace -PndkVersion="$NDK_VERSION"
 
       - name: Rename APK
         run: |
