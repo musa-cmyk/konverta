@@ -30,6 +30,15 @@ dependencies {
     implementation("com.twelvemonkeys.imageio:imageio-webp:3.11.0")
     implementation("com.twelvemonkeys.imageio:imageio-jpeg:3.11.0")
     implementation("com.drewnoakes:metadata-extractor:2.19.0")
+
+    testImplementation(kotlin("test"))
+}
+
+tasks.test {
+    useJUnitPlatform()
+    // CI points this at the bundled ffmpeg.exe; locally FFmpeg from PATH is used.
+    System.getenv("KONVERTA_FFMPEG_DIR")?.let { environment("KONVERTA_FFMPEG_DIR", it) }
+    testLogging { events("passed", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
 compose.desktop {

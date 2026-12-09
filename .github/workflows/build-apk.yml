@@ -82,6 +82,13 @@ jobs:
           if ($lic) { Copy-Item $lic.FullName desktop/resources/windows/FFMPEG-LICENSE.txt }
           & desktop/resources/windows/ffmpeg.exe -hide_banner -version | Select-Object -First 1
 
+      # Every desktop engine runs once on generated files before anything is packaged.
+      - name: Test engines
+        shell: bash
+        env:
+          KONVERTA_FFMPEG_DIR: ${{ github.workspace }}/desktop/resources/windows
+        run: ./gradlew :desktop:test --stacktrace
+
       - name: Build
         shell: bash
         run: ./gradlew :desktop:packageMsi :desktop:createDistributable --stacktrace

@@ -1,0 +1,125 @@
+package com.musacmyk.konverta.desktop
+
+import com.musacmyk.konverta.convert.DocxText
+import com.musacmyk.konverta.desktop.engine.Action
+import com.musacmyk.konverta.desktop.engine.Clip
+import com.musacmyk.konverta.desktop.engine.DesktopConverters
+import com.musacmyk.konverta.desktop.engine.DesktopImages
+import com.musacmyk.konverta.desktop.engine.DesktopPdf
+import com.musacmyk.konverta.desktop.engine.DesktopText
+import com.musacmyk.konverta.desktop.engine.Ffmpeg
+import kotlinx.coroutines.runBlocking
+import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.pdmodel.PDPage
+import org.apache.pdfbox.pdmodel.PDPageContentStream
+import org.apache.pdfbox.pdmodel.font.PDType1Font
+import java.awt.Color
+import java.awt.image.BufferedImage
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Runs every desktop engine once on generated files (CI runs this on Windows before packaging). */
+class EngineTest {
+    private val dir: File = Files.createTempDirectory("konverta-test").toFile()
+
+    private fun pages(f: File) = PDDocument.load(f).use { it.numberOfPages }
+
+    private fun textPdf(name: String, vararg lines: String): File {
+        val f = File(dir, name)
+        PDDocument().use { doc ->
+            for (line in lines) {
+                val page = PDPage()
+                doc.addPage(page)
+                PDPageContentStream(doc, page).use { cs ->
+                    cs.beginText()
+                    cs.setFont(PDType1Font.HELVETICA, 14f)
+                    cs.newLineAtOffset(72f, 700f)
+                    cs.showText(line)
+                    cs.endText()
+                }
+            }
+            doc.save(f)
+        }
+        return f
+    }
+
+    @Test
+    fun pdfTextDocxMergeSplitCompress() = runBlocking {
+        val a = textPdf("a.pdf", "Hello Konverta page one with enough words", "Second page of the test document here")
+        val b = textPdf("b.pdf", "Another document for merging test purposes")
+
+        val txt = File(dir, "a.txt")
+        txt.outputStream().use { DesktopPdf.toText(a, it) {} }
+        assertTrue(txt.readText().contains("Hello Konverta"), txt.readText())
+
+        val docx = File(dir, "a.docx")
+        docx.outputStream().use { DesktopPdf.toDocx(a, it) {} }
+        assertTrue(docx.inputStream().use { DocxText.extract(it) }.contains("Second page"))
+
+        val merged = File(dir, "m.pdf")
+        DesktopPdf.merge(listOf(a, b), merged) {}
+        assertEquals(3, pages(merged))
+
+        var parts = 0
+        DesktopPdf.split(a, {}) { n, doc -> doc.save(File(dir, "a_$n.pdf")); parts++ }
+        assertEquals(2, parts)
+
+        val pics = ArrayList<BufferedImage>()
+        DesktopPdf.pages(a, {}) { _, img -> pics += img }
+        assertEquals(2, pics.size)
+        assertTrue(pics[0].width > 1000)
+
+        val small = File(dir, "a_kecil.pdf")
+        DesktopPdf.compress(a, small) {}
+        assertEquals(2, pages(small))
+    }
+
+    @Test
+    fun textToPdfWithArabic() = runBlocking {
+        val out = File(dir, "t.pdf")
+        DesktopText.toPdf(
+            "Judul bahasa Indonesia\n\nالْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ. قَالَ رَسُولُ اللَّهِ ﷺ\n" + "Baris panjang ".repeat(400),
+            out,
+        ) {}
+        assertTrue(out.length() > 2000)
+        assertTrue(pages(out) >= 2)
+    }
+
+    @Test
+    fun imagesAndPdf() = runBlocking {
+        val img = BufferedImage(1200, 800, BufferedImage.TYPE_INT_RGB).apply {
+            val g = createGraphics(); g.color = Color(83, 74, 183); g.fillRect(0, 0, 1200, 800); g.color = Color.WHITE; g.fillOval(300, 200, 600, 400); g.dispose()
+        }
+        val png = File(dir, "p.png").also { DesktopImages.writePng(img, it) }
+        val back = DesktopImages.read(png, dir)
+        assertEquals(1200, back.width)
+        val jpg = File(dir, "p.jpg").also { DesktopImages.writeJpg(back, it, 90) }
+        assertTrue(jpg.length() > 0)
+        val webp = File(dir, "p.webp")
+        DesktopImages.writeWebp(back, webp, dir)
+        assertEquals(1200, DesktopImages.read(webp, dir).width)
+        val pdf = File(dir, "photos.pdf")
+        DesktopImages.toPdf(listOf(png, jpg), pdf, dir) {}
+        assertEquals(2, pages(pdf))
+    }
+
+    @Test
+    fun mediaThroughConverters() = runBlocking {
+        val video = File(dir, "v.mp4")
+        Ffmpeg.run(
+            listOf("-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=25:duration=4", "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", video.absolutePath),
+            4000,
+        ) {}
+        val input = DesktopConverters.describe(video)
+        assertTrue(input.durationMs in 3500..4500, "duration ${input.durationMs}")
+        for (action in listOf(Action.MP3, Action.M4A, Action.MP4_720, Action.WHATSAPP, Action.MUTE, Action.GIF)) {
+            val outcome = DesktopConverters.run(action, listOf(input), if (action == Action.MP3) Clip(1000, 3000) else null) { _, _ -> }
+            assertTrue(outcome.errors.isEmpty(), "$action: ${outcome.errors}")
+            assertTrue(outcome.results.single().length() > 0, "$action made nothing")
+        }
+    }
+}
