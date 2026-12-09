@@ -7,6 +7,12 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.contentstream.operator.markedcontent.BeginMarkedContentSequence
+import com.tom_roush.pdfbox.contentstream.operator.markedcontent.BeginMarkedContentSequenceWithProperties
+import com.tom_roush.pdfbox.contentstream.operator.markedcontent.EndMarkedContentSequence
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
 import com.tom_roush.pdfbox.multipdf.Splitter
@@ -15,6 +21,7 @@ import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.text.TextPosition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -22,6 +29,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -52,6 +60,90 @@ object PdfTools {
         // PDFs locked only against editing can still be read; drop that lock so text and pages come out.
         if (doc.isEncrypted) doc.setAllSecurityToBeRemoved(true)
         return doc
+    }
+
+    /**
+     * Collects every glyph with its position and the marked content around it (ActualText spans, ReversedChars
+     * blocks), for [LineBuilder]. It writes no text of its own.
+     */
+    private class GlyphCollector : PDFTextStripper() {
+        val glyphs = ArrayList<LineBuilder.Glyph>()
+        var marked = false
+            private set
+        private val stack = ArrayList<Triple<Int, Int, String?>>() // kind, id, actual text
+        private var nextId = 0
+
+        init {
+            addOperator(BeginMarkedContentSequenceWithProperties())
+            addOperator(BeginMarkedContentSequence())
+            addOperator(EndMarkedContentSequence())
+        }
+
+        fun collect(doc: PDDocument, page: Int): List<LineBuilder.Glyph> {
+            glyphs.clear()
+            stack.clear()
+            marked = false
+            setStartPage(page)
+            setEndPage(page)
+            getText(doc)
+            return glyphs
+        }
+
+        override fun beginMarkedContentSequence(tag: COSName?, properties: COSDictionary?) {
+            nextId++
+            val actual = (properties?.getDictionaryObject(COSName.ACTUAL_TEXT) as? COSString)?.string
+            when {
+                tag?.name == "ReversedChars" -> { stack.add(Triple(REV, nextId, null)); marked = true }
+                actual != null -> { stack.add(Triple(SPAN, nextId, actual)); marked = true }
+                else -> stack.add(Triple(OTHER, nextId, null))
+            }
+        }
+
+        override fun endMarkedContentSequence() {
+            if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
+        }
+
+        override fun processTextPosition(text: TextPosition) {
+            val span = stack.lastOrNull { it.first == SPAN }
+            val block = stack.lastOrNull { it.first == REV }
+            val scale = max(abs(text.xScale), abs(text.yScale))
+            val size = if (scale > 0f) scale else max(1f, text.fontSizeInPt)
+            glyphs.add(
+                LineBuilder.Glyph(
+                    text = text.unicode ?: "",
+                    x0 = text.xDirAdj,
+                    x1 = text.xDirAdj + text.widthDirAdj,
+                    y = text.yDirAdj,
+                    size = size,
+                    span = span?.second ?: -1,
+                    actual = span?.third,
+                    block = block?.second ?: -1,
+                )
+            )
+        }
+
+        companion object {
+            const val OTHER = 0
+            const val SPAN = 1
+            const val REV = 2
+        }
+    }
+
+    /**
+     * Paragraphs of one page. PDFs that carry ActualText (Chrome, Android "Save as PDF", many web/AI tools) are
+     * rebuilt from glyph positions, which keeps Arabic ligatures, harakat and word order intact; others use
+     * PDFBox's own reading order.
+     */
+    private fun pageParagraphs(doc: PDDocument, page: Int, collector: GlyphCollector, strip: PDFTextStripper): Pair<List<String>, String> {
+        val glyphs = collector.collect(doc, page)
+        if (collector.marked) {
+            val paras = LineBuilder.paragraphs(LineBuilder.lines(glyphs))
+            return paras to paras.joinToString("\n")
+        }
+        strip.setStartPage(page)
+        strip.setEndPage(page)
+        val text = strip.getText(doc)
+        return paragraphs(text) to text
     }
 
     private fun stripper(): PDFTextStripper = PDFTextStripper().apply {
@@ -108,13 +200,11 @@ object PdfTools {
             try {
                 val pages = doc.numberOfPages
                 val strip = stripper()
+                val collector = GlyphCollector()
                 val writer = DocxWriter(out)
                 for (p in 1..pages) {
                     ensureActive()
-                    strip.setStartPage(p)
-                    strip.setEndPage(p)
-                    val text = strip.getText(doc)
-                    val paras = paragraphs(text)
+                    val (paras, text) = pageParagraphs(doc, p, collector, strip)
                     if (paras.sumOf { it.length } >= 20 && readable(text)) {
                         paras.forEach { writer.paragraph(it) }
                     } else {
@@ -164,16 +254,15 @@ object PdfTools {
             try {
                 val pages = doc.numberOfPages
                 val strip = stripper()
+                val collector = GlyphCollector()
                 val sb = StringBuilder()
                 for (p in 1..pages) {
                     ensureActive()
-                    strip.setStartPage(p)
-                    strip.setEndPage(p)
-                    val text = strip.getText(doc)
+                    val (paras, text) = pageParagraphs(doc, p, collector, strip)
                     if (text.isBlank()) {
                         // empty page or a scan: nothing to read
                     } else if (readable(text)) {
-                        paragraphs(text).forEach { sb.append(it).append("\n\n") }
+                        paras.forEach { sb.append(it).append("\n\n") }
                     } else {
                         sb.append("[Halaman ").append(p).append(": huruf di PDF ini tidak bisa dibaca sebagai teks. Pakai PDF → DOCX untuk menyimpannya sebagai gambar.]\n\n")
                     }
