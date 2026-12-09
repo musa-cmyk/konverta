@@ -71,6 +71,9 @@ dependencies {
     implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-common:$media3")
 
+    // PDF text, merge, split, compress: Apache PDFBox, Android port (Apache 2.0).
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
     // Pictures: HEIC output and EXIF rotation on Android 8.
     implementation("androidx.heifwriter:heifwriter:1.0.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")

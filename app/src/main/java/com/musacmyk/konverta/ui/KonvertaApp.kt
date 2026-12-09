@@ -23,7 +23,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +78,19 @@ fun KonvertaApp(vm: MainViewModel, onPickFiles: () -> Unit) {
                         onChange = onPickFiles,
                         onClear = vm::clearInputs,
                     )
+                }
+                if (state.trimmable && state.actions.isNotEmpty()) {
+                    item {
+                        TrimCard(
+                            durationMs = state.files[0].durationMs,
+                            on = state.trimOn,
+                            startMs = state.trimStartMs,
+                            endMs = state.trimEndMs,
+                            enabled = !state.working,
+                            onToggle = vm::setTrimOn,
+                            onChange = vm::setTrim,
+                        )
+                    }
                 }
                 if (state.actions.isNotEmpty()) {
                     item {
@@ -154,9 +170,10 @@ private fun PickCard(onPickFiles: () -> Unit) {
             Button(onClick = onPickFiles) { Text("Pilih file") }
             Text(
                 "Atau dari Galeri / File Manager: tekan Bagikan → Konverta.\n" +
-                    "Video & audio → MP3, M4A, MP4, kompres, GIF\n" +
+                    "Video & audio → MP3, M4A, MP4, kompres, WhatsApp, GIF, potong\n" +
                     "Foto → JPG, PNG, WEBP, HEIC, PDF\n" +
-                    "PDF → gambar · TXT/DOCX → PDF",
+                    "PDF → DOCX, TXT, gambar · gabung, pisah, kompres PDF\n" +
+                    "TXT → PDF/DOCX · DOCX → PDF/TXT",
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
@@ -197,8 +214,11 @@ private fun Hints(actions: List<Action>, working: Boolean, status: String, onCan
             OutlinedButton(onClick = onCancel) { Text("Batal") }
         } else {
             val notes = buildList {
-                if (Action.GIF in actions) add("GIF: ${MediaConvert.GIF_MAX_SECONDS} detik pertama, ${MediaConvert.GIF_FPS} fps.")
-                if (Action.COMPRESS in actions) add("Kompres: maks. 720p, ±1,5 Mbps.")
+                if (Action.GIF in actions) add("GIF: ${MediaConvert.GIF_MAX_SECONDS} detik pertama (atau bagian yang dipotong, maks. ${MediaConvert.GIF_MAX_CLIP_SECONDS} detik), ${MediaConvert.GIF_FPS} fps.")
+                if (Action.COMPRESS in actions) add("Kompres: maks. 720p, ±1,5 Mbps. WhatsApp: total ±15 MB.")
+                if (Action.PDF_DOCX in actions) add("PDF → DOCX: teks jadi paragraf yang bisa diedit; halaman hasil scan masuk sebagai gambar. Tabel dan tata letak tidak ikut.")
+                if (Action.PDF_COMPRESS in actions) add("Kompres PDF mengecilkan gambar di dalamnya; PDF yang isinya hanya teks tidak banyak berubah.")
+                if (Action.PDF_MERGE in actions) add("Gabung PDF mengikuti urutan file yang dipilih.")
                 if (Action.IMAGES_PDF in actions) add("PDF menggabungkan semua foto sesuai urutan pilih.")
                 if (Action.DOCX_PDF in actions) add("DOCX: hanya teksnya, tanpa gambar & format.")
             }
@@ -207,6 +227,54 @@ private fun Hints(actions: List<Action>, working: Boolean, status: String, onCan
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrimCard(
+    durationMs: Long,
+    on: Boolean,
+    startMs: Long,
+    endMs: Long,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onChange: (Long, Long) -> Unit,
+) {
+    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Potong dulu", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (on) "${clock(startMs)} – ${clock(endMs)} (${clock(endMs - startMs)})" else "Ambil sebagian saja dari ${clock(durationMs)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    )
+                }
+                Switch(checked = on, onCheckedChange = onToggle, enabled = enabled)
+            }
+            if (on) {
+                RangeSlider(
+                    value = startMs.toFloat()..endMs.toFloat(),
+                    onValueChange = { r -> onChange(r.start.toLong(), r.endInclusive.toLong()) },
+                    valueRange = 0f..durationMs.toFloat(),
+                    enabled = enabled,
+                )
+                Row(Modifier.fillMaxWidth()) {
+                    Text("0:00", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                    Text(clock(durationMs), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+private fun clock(ms: Long): String {
+    val total = (ms.coerceAtLeast(0L) + 500) / 1000
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
 @Composable

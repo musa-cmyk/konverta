@@ -1,0 +1,268 @@
+package com.musacmyk.konverta.convert
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
+import com.tom_roush.pdfbox.multipdf.Splitter
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** PDF work that needs a real PDF library (Apache PDFBox, Android port): text, merge, split, compress. */
+object PdfTools {
+    @Volatile
+    private var ready = false
+
+    private fun init(context: Context) {
+        if (!ready) {
+            synchronized(this) {
+                if (!ready) {
+                    PDFBoxResourceLoader.init(context.applicationContext)
+                    ready = true
+                }
+            }
+        }
+    }
+
+    private fun open(context: Context, uri: Uri): PDDocument {
+        init(context)
+        val input: InputStream = context.contentResolver.openInputStream(uri) ?: throw IOException("PDF tidak bisa dibuka")
+        val doc = try {
+            input.use { PDDocument.load(it, MemoryUsageSetting.setupTempFileOnly()) }
+        } catch (e: InvalidPasswordException) {
+            throw IOException("PDF ini dikunci kata sandi")
+        }
+        // PDFs locked only against editing can still be read; drop that lock so text and pages come out.
+        if (doc.isEncrypted) doc.setAllSecurityToBeRemoved(true)
+        return doc
+    }
+
+    private fun stripper(): PDFTextStripper = PDFTextStripper().apply {
+        setSortByPosition(true)
+        setLineSeparator("\n")
+        setParagraphEnd(PARAGRAPH)
+    }
+
+    private const val PARAGRAPH = " "
+
+    /** Lines that were only broken by the page width are joined back into one paragraph. */
+    private fun paragraphs(pageText: String): List<String> =
+        pageText.split(PARAGRAPH)
+            .map { p ->
+                p.trim()
+                    .replace(Regex("(\\p{L})-\\n(\\p{Ll})"), "$1$2")
+                    .replace(Regex("[ \\t]*\\n[ \\t]*"), " ")
+                    .replace(Regex(" {2,}"), " ")
+                    .trim()
+            }
+            .filter { it.isNotEmpty() }
+
+    // ------------------------------------------------------------------ PDF → DOCX
+
+    /**
+     * Text pages become editable paragraphs; pages without text (scans, photos) go in as pictures so nothing
+     * is lost. Tables, columns and fonts are not kept: this is for getting the words back out.
+     */
+    suspend fun toDocx(context: Context, uri: Uri, out: OutputStream, onProgress: (Float) -> Unit) =
+        withContext(Dispatchers.Default) {
+            val doc = open(context, uri)
+            var renderer: PdfRenderer? = null
+            var fd: ParcelFileDescriptor? = null
+            try {
+                val pages = doc.numberOfPages
+                val strip = stripper()
+                val writer = DocxWriter(out)
+                for (p in 1..pages) {
+                    ensureActive()
+                    strip.setStartPage(p)
+                    strip.setEndPage(p)
+                    val text = strip.getText(doc)
+                    val paras = paragraphs(text)
+                    if (paras.sumOf { it.length } >= 20) {
+                        paras.forEach { writer.paragraph(it) }
+                    } else {
+                        if (renderer == null) {
+                            fd = context.contentResolver.openFileDescriptor(uri, "r")
+                                ?: throw IOException("PDF tidak bisa dibuka")
+                            renderer = PdfRenderer(fd!!)
+                        }
+                        val jpeg = renderPageJpeg(renderer!!, p - 1)
+                        writer.jpeg(jpeg.first, jpeg.second, jpeg.third)
+                        paras.forEach { writer.paragraph(it) }
+                    }
+                    if (p < pages) writer.pageBreak()
+                    onProgress(p.toFloat() / pages)
+                }
+                writer.finish()
+            } finally {
+                runCatching { renderer?.close() }
+                runCatching { fd?.close() }
+                doc.close()
+            }
+        }
+
+    private fun renderPageJpeg(renderer: PdfRenderer, index: Int): Triple<ByteArray, Int, Int> {
+        renderer.openPage(index).use { page ->
+            var scale = 150f / 72f
+            val longest = max(page.width, page.height) * scale
+            if (longest > 1800f) scale *= 1800f / longest
+            val w = max(1, (page.width * scale).roundToInt())
+            val h = max(1, (page.height * scale).roundToInt())
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            bmp.eraseColor(Color.WHITE)
+            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            val buf = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, 85, buf)
+            bmp.recycle()
+            // Word lays pictures out at 96 dpi; tell it the page size in those units.
+            return Triple(buf.toByteArray(), (page.width * 96f / 72f).roundToInt(), (page.height * 96f / 72f).roundToInt())
+        }
+    }
+
+    // ------------------------------------------------------------------ PDF → TXT
+
+    suspend fun toText(context: Context, uri: Uri, out: OutputStream, onProgress: (Float) -> Unit) =
+        withContext(Dispatchers.Default) {
+            val doc = open(context, uri)
+            try {
+                val pages = doc.numberOfPages
+                val strip = stripper()
+                val sb = StringBuilder()
+                for (p in 1..pages) {
+                    ensureActive()
+                    strip.setStartPage(p)
+                    strip.setEndPage(p)
+                    paragraphs(strip.getText(doc)).forEach { sb.append(it).append("\n\n") }
+                    if (p < pages) sb.append("\n")
+                    onProgress(p.toFloat() / pages)
+                }
+                if (sb.isBlank()) throw IOException("PDF ini tidak berisi teks (kemungkinan hasil scan). Coba PDF → DOCX.")
+                out.write(sb.toString().trimEnd().plus("\n").toByteArray(Charsets.UTF_8))
+            } finally {
+                doc.close()
+            }
+        }
+
+    // ------------------------------------------------------------------ merge, split
+
+    /** All PDFs, in the order chosen, into one. */
+    suspend fun merge(context: Context, uris: List<Uri>, out: OutputStream, onProgress: (Float) -> Unit) =
+        withContext(Dispatchers.IO) {
+            init(context)
+            val streams = uris.map {
+                context.contentResolver.openInputStream(it) ?: throw IOException("PDF tidak bisa dibuka")
+            }
+            try {
+                onProgress(0.1f)
+                val merger = PDFMergerUtility()
+                streams.forEach { merger.addSource(it) }
+                merger.setDestinationStream(out)
+                try {
+                    merger.mergeDocuments(MemoryUsageSetting.setupTempFileOnly())
+                } catch (e: InvalidPasswordException) {
+                    throw IOException("Salah satu PDF dikunci kata sandi")
+                }
+                onProgress(1f)
+            } finally {
+                streams.forEach { runCatching { it.close() } }
+            }
+        }
+
+    /** Every page as its own PDF, handed to [save] with its 1-based page number. */
+    suspend fun split(
+        context: Context,
+        uri: Uri,
+        onProgress: (Float) -> Unit,
+        save: suspend (page: Int, doc: PDDocument) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        val doc = open(context, uri)
+        try {
+            val parts = Splitter().split(doc)
+            parts.forEachIndexed { i, part ->
+                ensureActive()
+                try {
+                    save(i + 1, part)
+                } finally {
+                    part.close()
+                }
+                onProgress((i + 1f) / parts.size)
+            }
+        } finally {
+            doc.close()
+        }
+    }
+
+    // ------------------------------------------------------------------ compress
+
+    /**
+     * Shrinks the pictures inside the PDF (most PDF weight is scanned or photographed pages): each picture larger
+     * than 1600 px is scaled down and saved as JPEG quality 60, but only when that is actually smaller.
+     * Text stays text. Returns how many pictures were replaced.
+     */
+    suspend fun compress(context: Context, uri: Uri, out: OutputStream, onProgress: (Float) -> Unit): Int =
+        withContext(Dispatchers.Default) {
+            val doc = open(context, uri)
+            var replaced = 0
+            try {
+                val pages = doc.numberOfPages
+                doc.pages.forEachIndexed { i, page ->
+                    ensureActive()
+                    val res = page.resources
+                    if (res != null) {
+                        for (name in res.xObjectNames.toList()) {
+                            val xo = runCatching { res.getXObject(name) }.getOrNull()
+                            if (xo !is PDImageXObject) continue
+                            if (xo.softMask != null || xo.mask != null) continue // keep transparency intact
+                            if (xo.width * xo.height < 200_000) continue
+                            val before = xo.cosObject.length
+                            val bmp = runCatching { xo.image }.getOrNull() ?: continue
+                            try {
+                                val longest = max(bmp.width, bmp.height)
+                                val scaled = if (longest > 1600) {
+                                    val f = 1600f / longest
+                                    Bitmap.createScaledBitmap(bmp, max(1, (bmp.width * f).roundToInt()), max(1, (bmp.height * f).roundToInt()), true)
+                                } else bmp
+                                val flat = if (scaled.hasAlpha()) {
+                                    val b = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
+                                    android.graphics.Canvas(b).apply { drawColor(Color.WHITE); drawBitmap(scaled, 0f, 0f, null) }
+                                    b
+                                } else scaled
+                                val smaller = JPEGFactory.createFromImage(doc, flat, 0.6f)
+                                if (smaller.cosObject.length < before) {
+                                    res.put(name, smaller)
+                                    replaced++
+                                }
+                                if (flat !== scaled) flat.recycle()
+                                if (scaled !== bmp) scaled.recycle()
+                            } finally {
+                                bmp.recycle()
+                            }
+                        }
+                    }
+                    onProgress((i + 1f) / pages * 0.9f)
+                }
+                doc.save(out)
+                onProgress(1f)
+            } finally {
+                doc.close()
+            }
+            replaced
+        }
+}

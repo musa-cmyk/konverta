@@ -40,6 +40,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Part of a video or audio file to keep, from "Potong". [endMs] null = to the end. */
+data class Clip(val startMs: Long, val endMs: Long?)
+
 object MediaConvert {
 
     // ------------------------------------------------------------------ video/audio → MP3 (MediaCodec decode + LAME)
@@ -49,6 +52,7 @@ object MediaConvert {
         uri: Uri,
         bitrateKbps: Int,
         sink: OutputStream,
+        clip: Clip? = null,
         onProgress: (Float) -> Unit,
     ) = withContext(Dispatchers.Default) {
         val extractor = MediaExtractor()
@@ -60,6 +64,9 @@ object MediaConvert {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             } ?: throw IOException("File ini tidak punya suara")
             extractor.selectTrack(track)
+            val startUs = (clip?.startMs ?: 0L) * 1000L
+            val endUs = clip?.endMs?.let { it * 1000L } ?: Long.MAX_VALUE
+            if (startUs > 0) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val format = extractor.getTrackFormat(track)
             val mime = format.getString(MediaFormat.KEY_MIME)!!
             val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
@@ -100,7 +107,7 @@ object MediaConvert {
                     if (inIndex >= 0) {
                         val buf = codec.getInputBuffer(inIndex)!!
                         val size = extractor.readSampleData(buf, 0)
-                        if (size < 0) {
+                        if (size < 0 || extractor.sampleTime > endUs) {
                             codec.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
@@ -113,7 +120,8 @@ object MediaConvert {
                 if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     setup(codec.outputFormat)
                 } else if (outIndex >= 0) {
-                    if (info.size > 0) {
+                    val inRange = info.presentationTimeUs >= startUs && info.presentationTimeUs <= endUs
+                    if (info.size > 0 && inRange) {
                         if (encoder == null) setup(codec.outputFormat)
                         val buf = codec.getOutputBuffer(outIndex)!!
                         buf.position(info.offset)
@@ -134,7 +142,8 @@ object MediaConvert {
                         if (pcm.size < needed) pcm = ShortArray(needed)
                         downmix(input, frames, inChannels, outChannels, pcm)
                         encoder!!.encode(pcm, frames, sink)
-                        if (durationUs > 0) onProgress((info.presentationTimeUs.toFloat() / durationUs).coerceIn(0f, 1f))
+                        val spanUs = (if (endUs == Long.MAX_VALUE) durationUs else min(endUs, durationUs)) - startUs
+                        if (spanUs > 0) onProgress(((info.presentationTimeUs - startUs).toFloat() / spanUs).coerceIn(0f, 1f))
                     }
                     codec.releaseOutputBuffer(outIndex, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
@@ -199,8 +208,10 @@ object MediaConvert {
         input: Uri,
         output: File,
         audioOnly: Boolean = false,
+        removeAudio: Boolean = false,
         shortSide: Int? = null,
         videoBitrate: Int? = null,
+        clip: Clip? = null,
         onProgress: (Float) -> Unit,
     ) {
         val effects: List<Effect> = if (!audioOnly && shortSide != null) {
@@ -248,8 +259,19 @@ object MediaConvert {
                     }
                 })
                 val transformer = builder.build()
-                val item = EditedMediaItem.Builder(MediaItem.fromUri(input))
+                val mediaItem = MediaItem.Builder().setUri(input).apply {
+                    if (clip != null) {
+                        setClippingConfiguration(
+                            MediaItem.ClippingConfiguration.Builder()
+                                .setStartPositionMs(clip.startMs)
+                                .apply { if (clip.endMs != null) setEndPositionMs(clip.endMs) }
+                                .build()
+                        )
+                    }
+                }.build()
+                val item = EditedMediaItem.Builder(mediaItem)
                     .setRemoveVideo(audioOnly)
+                    .setRemoveAudio(removeAudio && !audioOnly)
                     .setEffects(Effects(emptyList(), effects))
                     .build()
                 transformer.start(item, output.absolutePath)
@@ -281,7 +303,10 @@ object MediaConvert {
     const val GIF_MAX_SECONDS = 15
     private const val GIF_MAX_WIDTH = 480
 
-    suspend fun toGif(context: Context, uri: Uri, sink: OutputStream, onProgress: (Float) -> Unit) =
+    /** Longest GIF when the user picked a part of the video with "Potong". */
+    const val GIF_MAX_CLIP_SECONDS = 30
+
+    suspend fun toGif(context: Context, uri: Uri, sink: OutputStream, clip: Clip? = null, onProgress: (Float) -> Unit) =
         withContext(Dispatchers.Default) {
             val r = MediaMetadataRetriever()
             try {
@@ -298,14 +323,17 @@ object MediaConvert {
                 val scale = min(1f, GIF_MAX_WIDTH.toFloat() / w)
                 val outW = max(2, (w * scale).roundToInt())
                 val outH = max(2, (h * scale).roundToInt())
-                val lengthMs = min(durationMs, GIF_MAX_SECONDS * 1000L)
+                val startMs = (clip?.startMs ?: 0L).coerceIn(0L, max(0L, durationMs - 100))
+                val lengthMs = if (clip != null) {
+                    min((clip.endMs ?: durationMs) - startMs, GIF_MAX_CLIP_SECONDS * 1000L).coerceAtLeast(100L)
+                } else min(durationMs, GIF_MAX_SECONDS * 1000L)
                 val frames = max(1, (lengthMs * GIF_FPS / 1000).toInt())
                 val pixels = IntArray(outW * outH)
 
                 GifEncoder(sink, outW, outH, 100 / GIF_FPS).use { gif ->
                     for (i in 0 until frames) {
                         ensureActive()
-                        val timeUs = i * 1_000_000L / GIF_FPS
+                        val timeUs = startMs * 1000L + i * 1_000_000L / GIF_FPS
                         val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                             r.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, outW, outH)
                         } else {

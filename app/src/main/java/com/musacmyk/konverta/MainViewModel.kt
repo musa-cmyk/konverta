@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.musacmyk.konverta.convert.Clip
 import com.musacmyk.konverta.convert.Converters
 import com.musacmyk.konverta.model.Action
 import com.musacmyk.konverta.model.InputFile
@@ -28,7 +29,15 @@ data class UiState(
     val results: List<ResultItem> = emptyList(),
     val errors: List<String> = emptyList(),
     val notice: String? = null,
-)
+    /** "Potong": only for a single video/audio file with a known length. */
+    val trimOn: Boolean = false,
+    val trimStartMs: Long = 0L,
+    val trimEndMs: Long = 0L,
+) {
+    val trimmable: Boolean
+        get() = files.size == 1 && files[0].durationMs >= 1000L &&
+            (files[0].kind == com.musacmyk.konverta.model.Kind.VIDEO || files[0].kind == com.musacmyk.konverta.model.Kind.AUDIO)
+}
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(UiState())
@@ -45,7 +54,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 files.size > 1 -> "Pilih file yang sejenis (semua video, semua gambar, dst.)"
                 else -> "Format \"${files.first().name}\" belum didukung"
             }
-            _state.update { it.copy(files = files, actions = actions, notice = notice, results = emptyList(), errors = emptyList(), progress = 0f, status = "") }
+            val duration = files.singleOrNull()?.durationMs ?: 0L
+            _state.update {
+                it.copy(
+                    files = files, actions = actions, notice = notice, results = emptyList(), errors = emptyList(),
+                    progress = 0f, status = "", trimOn = false, trimStartMs = 0L, trimEndMs = duration,
+                )
+            }
         }
     }
 
@@ -54,13 +69,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { UiState(results = it.results) }
     }
 
+    fun setTrimOn(on: Boolean) {
+        if (!_state.value.working) _state.update { it.copy(trimOn = on) }
+    }
+
+    fun setTrim(startMs: Long, endMs: Long) {
+        if (!_state.value.working) _state.update { it.copy(trimStartMs = startMs, trimEndMs = endMs) }
+    }
+
     fun convert(action: Action) {
         val current = _state.value
         if (current.working || current.files.isEmpty()) return
         _state.update { it.copy(working = true, running = action, progress = 0f, status = "Menyiapkan…", errors = emptyList(), notice = null) }
         job = viewModelScope.launch {
             try {
-                val outcome = Converters.run(getApplication<Application>(), action, current.files) { fraction, label ->
+                val clip = if (current.trimmable && current.trimOn && current.trimEndMs - current.trimStartMs >= 500L) {
+                    val full = current.files[0].durationMs
+                    Clip(current.trimStartMs, if (current.trimEndMs >= full) null else current.trimEndMs)
+                } else null
+                val outcome = Converters.run(getApplication<Application>(), action, current.files, clip) { fraction, label ->
                     _state.update { it.copy(progress = fraction, status = label) }
                 }
                 _state.update {

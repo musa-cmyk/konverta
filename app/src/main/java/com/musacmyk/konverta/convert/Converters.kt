@@ -1,11 +1,13 @@
 package com.musacmyk.konverta.convert
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import com.musacmyk.konverta.model.Action
 import com.musacmyk.konverta.model.InputFile
+import com.musacmyk.konverta.model.Kind
 import com.musacmyk.konverta.model.Kinds
 import com.musacmyk.konverta.model.ResultItem
 import kotlinx.coroutines.CancellationException
@@ -38,13 +40,26 @@ object Converters {
             fromExt != null -> fromExt
             else -> fromResolver ?: "application/octet-stream"
         }
-        return InputFile(uri, fileName, mime, size, Kinds.of(mime, ext))
+        val kind = Kinds.of(mime, ext)
+        val duration = if (kind == Kind.VIDEO || kind == Kind.AUDIO) {
+            runCatching {
+                val r = MediaMetadataRetriever()
+                try {
+                    r.setDataSource(context, uri)
+                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                } finally {
+                    r.release()
+                }
+            }.getOrDefault(0L)
+        } else 0L
+        return InputFile(uri, fileName, mime, size, kind, duration)
     }
 
     suspend fun run(
         context: Context,
         action: Action,
         files: List<InputFile>,
+        clip: Clip?,
         progress: (fraction: Float, label: String) -> Unit,
     ): Outcome {
         val results = mutableListOf<ResultItem>()
@@ -52,10 +67,18 @@ object Converters {
         val work = File(context.cacheDir, "work").apply { mkdirs() }
         try {
             if (action.combines) {
-                val name = if (files.size == 1) Names.base(files[0].name) + ".pdf" else "Gabungan ${files.size} gambar.pdf"
+                val name = when {
+                    action == Action.PDF_MERGE -> "Gabungan ${files.size} PDF.pdf"
+                    files.size == 1 -> Names.base(files[0].name) + ".pdf"
+                    else -> "Gabungan ${files.size} gambar.pdf"
+                }
                 try {
                     results += OutputStore.save(context, name, "application/pdf") { out ->
-                        ImageConvert.imagesToPdf(context, files.map { it.uri }, out) { p -> progress(p, "Menyusun PDF") }
+                        if (action == Action.PDF_MERGE) {
+                            PdfTools.merge(context, files.map { it.uri }, out) { p -> progress(p, "Menggabungkan PDF") }
+                        } else {
+                            ImageConvert.imagesToPdf(context, files.map { it.uri }, out) { p -> progress(p, "Menyusun PDF") }
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -68,7 +91,8 @@ object Converters {
                 val label = if (files.size > 1) "${index + 1}/${files.size} · ${file.name}" else file.name
                 progress(index.toFloat() / files.size, label)
                 try {
-                    results += convertOne(context, action, file, work) { p ->
+                    val fileClip = if (action.clippable && files.size == 1) clip else null
+                    results += convertOne(context, action, file, work, fileClip) { p ->
                         progress((index + p.coerceIn(0f, 1f)) / files.size, label)
                     }
                 } catch (e: CancellationException) {
@@ -93,37 +117,95 @@ object Converters {
         action: Action,
         file: InputFile,
         work: File,
+        clip: Clip?,
         onProgress: (Float) -> Unit,
     ): List<ResultItem> {
-        val base = Names.base(file.name)
+        val base = Names.base(file.name) + if (clip != null) "_potong" else ""
         return when (action) {
-            Action.MP3, Action.MP3_SMALL -> {
-                val kbps = if (action == Action.MP3) 192 else 128
-                val suffix = if (action == Action.MP3_SMALL) "_128k" else ""
+            Action.MP3, Action.MP3_HQ, Action.MP3_SMALL -> {
+                val kbps = when (action) {
+                    Action.MP3_HQ -> 320
+                    Action.MP3_SMALL -> 128
+                    else -> 192
+                }
+                val suffix = when (action) {
+                    Action.MP3_HQ -> "_320k"
+                    Action.MP3_SMALL -> "_128k"
+                    else -> ""
+                }
                 listOf(OutputStore.save(context, "$base$suffix.mp3", "audio/mpeg") { out ->
-                    MediaConvert.toMp3(context, file.uri, kbps, out, onProgress)
+                    MediaConvert.toMp3(context, file.uri, kbps, out, clip, onProgress)
                 })
             }
 
-            Action.M4A -> listOf(viaTransformer(context, file, work, "$base.m4a", "audio/mp4", onProgress) { f ->
-                MediaConvert.transform(context, file.uri, f, audioOnly = true, onProgress = onProgress)
+            Action.M4A -> listOf(viaTransformer(context, work, "$base.m4a", "audio/mp4", onProgress) { f ->
+                MediaConvert.transform(context, file.uri, f, audioOnly = true, clip = clip, onProgress = onProgress)
             })
 
-            Action.MP4 -> listOf(viaTransformer(context, file, work, "$base.mp4", "video/mp4", onProgress) { f ->
-                MediaConvert.transform(context, file.uri, f, onProgress = onProgress)
+            Action.MP4 -> listOf(viaTransformer(context, work, "$base.mp4", "video/mp4", onProgress) { f ->
+                MediaConvert.transform(context, file.uri, f, clip = clip, onProgress = onProgress)
             })
 
-            Action.MP4_720 -> listOf(viaTransformer(context, file, work, "${base}_720p.mp4", "video/mp4", onProgress) { f ->
-                MediaConvert.transform(context, file.uri, f, shortSide = 720, onProgress = onProgress)
+            Action.MP4_720 -> listOf(viaTransformer(context, work, "${base}_720p.mp4", "video/mp4", onProgress) { f ->
+                MediaConvert.transform(context, file.uri, f, shortSide = 720, clip = clip, onProgress = onProgress)
             })
 
-            Action.COMPRESS -> listOf(viaTransformer(context, file, work, "${base}_kecil.mp4", "video/mp4", onProgress) { f ->
-                MediaConvert.transform(context, file.uri, f, shortSide = 720, videoBitrate = 1_500_000, onProgress = onProgress)
+            Action.COMPRESS -> listOf(viaTransformer(context, work, "${base}_kecil.mp4", "video/mp4", onProgress) { f ->
+                MediaConvert.transform(context, file.uri, f, shortSide = 720, videoBitrate = 1_500_000, clip = clip, onProgress = onProgress)
+            })
+
+            Action.WHATSAPP -> {
+                // Aim the whole file at ~15 MB: total bits over the (clipped) length, minus ~128 kbps of sound.
+                val fullMs = file.durationMs.takeIf { it > 0 }
+                    ?: withContext(Dispatchers.IO) { MediaConvert.videoInfo(context, file.uri).durationMs }
+                val lengthMs = if (clip != null) ((clip.endMs ?: fullMs) - clip.startMs) else fullMs
+                val seconds = (lengthMs.coerceAtLeast(1000L)) / 1000.0
+                val videoBps = ((WHATSAPP_BYTES * 8 * 0.94 / seconds) - 128_000).toInt().coerceIn(250_000, 4_000_000)
+                val side = if (videoBps < 900_000) 480 else 720
+                listOf(viaTransformer(context, work, "${base}_wa.mp4", "video/mp4", onProgress) { f ->
+                    MediaConvert.transform(context, file.uri, f, shortSide = side, videoBitrate = videoBps, clip = clip, onProgress = onProgress)
+                })
+            }
+
+            Action.MUTE -> listOf(viaTransformer(context, work, "${base}_bisu.mp4", "video/mp4", onProgress) { f ->
+                MediaConvert.transform(context, file.uri, f, removeAudio = true, clip = clip, onProgress = onProgress)
             })
 
             Action.GIF -> listOf(OutputStore.save(context, "$base.gif", "image/gif") { out ->
-                MediaConvert.toGif(context, file.uri, out, onProgress)
+                MediaConvert.toGif(context, file.uri, out, clip, onProgress)
             })
+
+            Action.PDF_DOCX -> listOf(OutputStore.save(context, "$base.docx", Kinds.DOCX_MIME) { out ->
+                PdfTools.toDocx(context, file.uri, out, onProgress)
+            })
+
+            Action.PDF_TXT -> listOf(OutputStore.save(context, "$base.txt", "text/plain") { out ->
+                PdfTools.toText(context, file.uri, out, onProgress)
+            })
+
+            Action.PDF_SPLIT -> {
+                val items = mutableListOf<ResultItem>()
+                PdfTools.split(context, file.uri, onProgress) { page, doc ->
+                    items += OutputStore.save(context, "${base}_hal-$page.pdf", "application/pdf") { doc.save(it) }
+                }
+                items
+            }
+
+            Action.PDF_COMPRESS -> listOf(OutputStore.save(context, "${base}_kecil.pdf", "application/pdf") { out ->
+                PdfTools.compress(context, file.uri, out, onProgress)
+            })
+
+            Action.TEXT_DOCX -> {
+                val text = withContext(Dispatchers.IO) { PdfConvert.readText(context, file.uri) }
+                listOf(OutputStore.save(context, "$base.docx", Kinds.DOCX_MIME) { out ->
+                    withContext(Dispatchers.Default) {
+                        val w = DocxWriter(out)
+                        text.replace("\r\n", "\n").split(Regex("\n{2,}")).forEach { w.paragraph(it.trimEnd()) }
+                        w.finish()
+                    }
+                    onProgress(1f)
+                })
+            }
 
             Action.JPG, Action.PNG, Action.WEBP, Action.SHRINK -> {
                 val bmp = withContext(Dispatchers.IO) {
@@ -192,13 +274,14 @@ object Converters {
                 }
             }
 
-            Action.IMAGES_PDF -> error("handled in run()")
+            Action.IMAGES_PDF, Action.PDF_MERGE -> error("handled in run()")
         }
     }
 
+    private const val WHATSAPP_BYTES = 15L * 1024 * 1024
+
     private suspend fun viaTransformer(
         context: Context,
-        file: InputFile,
         work: File,
         outName: String,
         mime: String,

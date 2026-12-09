@@ -7,12 +7,14 @@ Konsepnya meniru [Filee](https://github.com/KnifeLemon/Filee) (MIT): pilih file,
 
 | Dari | Ke |
 |---|---|
-| **Video** (MP4, MOV, MKV, WEBM, 3GP, …) | MP3 (192 / 128 kbps), M4A, MP4 (H.264), MP4 720p, Kompres (720p ±1,5 Mbps), GIF (15 detik pertama, 10 fps, lebar 480 px) |
-| **Audio** (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, AMR, …) | MP3 (192 / 128 kbps), M4A |
+| **Video** (MP4, MOV, MKV, WEBM, 3GP, …) | MP3 (192 / 320 / 128 kbps), M4A, MP4 (H.264), MP4 720p, Kompres (720p ±1,5 Mbps), WhatsApp (±15 MB), Bisu (tanpa suara), GIF |
+| **Audio** (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, AMR, …) | MP3 (192 / 320 / 128 kbps), M4A |
 | **Foto** (JPG, PNG, WEBP, HEIC, GIF, BMP, AVIF\*) | JPG, PNG, WEBP, HEIC\*\*, Kecilkan (1920 px), PDF (semua foto digabung jadi satu PDF) |
-| **PDF** | PNG atau JPG per halaman (±150 dpi) |
-| **TXT** | PDF (A4) |
+| **PDF** | DOCX (teks bisa diedit; halaman scan jadi gambar), TXT, PNG/JPG per halaman, Gabung (2+ PDF), Pisah per halaman, Kompres |
+| **TXT** | PDF (A4), DOCX |
 | **DOCX** | PDF atau TXT (teksnya saja, tanpa gambar dan format) |
+
+**Potong dulu**: untuk satu file video/audio, geser rentang waktu sebelum mengetuk format. Berlaku untuk MP3, M4A, MP4, 720p, Kompres, WhatsApp, Bisu, dan GIF (GIF tanpa potong = 15 detik pertama; dengan potong maks. 30 detik).
 
 \* HEIC/AVIF terbaca di Android 9+ (AVIF di Android 12+).
 \*\* Simpan HEIC butuh Android 9+ dan HP yang punya encoder HEVC.
@@ -54,6 +56,7 @@ Dari terminal: `./gradlew assembleRelease` → `app/build/outputs/apk/release/ap
 - **GIF**: frame diambil dengan MediaMetadataRetriever, lalu ditulis oleh `GifEncoder.java` (palet 256 warna per frame, median cut).
 - **Foto**: ImageDecoder / BitmapFactory, HeifWriter untuk HEIC, PdfDocument untuk PDF.
 - **PDF → gambar**: PdfRenderer bawaan Android.
+- **PDF → DOCX/TXT, gabung, pisah, kompres**: [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) (Apache 2.0); file DOCX ditulis oleh `DocxWriter.java`.
 - **DOCX**: teks dibaca dari `word/document.xml` oleh `DocxText.java`.
 
 ## Struktur
@@ -75,5 +78,6 @@ Menambah format: tambahkan entri di `Action` (`model/Formats.kt`), lalu tangani 
 ## Lisensi
 
 - Kode Konverta: MIT.
+- PdfBox-Android: Apache License 2.0.
 - LAME (`app/src/main/cpp/lame`): LGPL 2. Lihat `app/src/main/cpp/lame/COPYING`. LAME dibangun sebagai library terpisah (`libmp3lame.so`).
 - Konsep dan desain donat terinspirasi Filee © Myeonggu Kim (KnifeLemon), MIT. Konverta bukan aplikasi resmi Filee.

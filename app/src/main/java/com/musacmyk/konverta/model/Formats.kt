@@ -10,6 +10,8 @@ data class InputFile(
     val mime: String,
     val size: Long,
     val kind: Kind,
+    /** Video/audio length, 0 when unknown or not media. */
+    val durationMs: Long = 0L,
 )
 
 data class ResultItem(val name: String, val uri: Uri, val mime: String)
@@ -20,14 +22,21 @@ enum class Action(
     val sub: String,
     val kinds: Set<Kind>,
     val combines: Boolean = false,
+    /** Fewest files the slice makes sense for (merging needs two). */
+    val minFiles: Int = 1,
+    /** Respects the "Potong" range. */
+    val clippable: Boolean = false,
 ) {
-    MP3("MP3", "192 kbps", setOf(Kind.VIDEO, Kind.AUDIO)),
-    MP3_SMALL("MP3", "128 kbps", setOf(Kind.VIDEO, Kind.AUDIO)),
-    M4A("M4A", "AAC", setOf(Kind.VIDEO, Kind.AUDIO)),
-    MP4("MP4", "H.264", setOf(Kind.VIDEO)),
-    MP4_720("MP4", "720p", setOf(Kind.VIDEO)),
-    COMPRESS("Kompres", "video", setOf(Kind.VIDEO)),
-    GIF("GIF", "480 px", setOf(Kind.VIDEO)),
+    MP3("MP3", "192 kbps", setOf(Kind.VIDEO, Kind.AUDIO), clippable = true),
+    MP3_HQ("MP3", "320 kbps", setOf(Kind.VIDEO, Kind.AUDIO), clippable = true),
+    MP3_SMALL("MP3", "128 kbps", setOf(Kind.VIDEO, Kind.AUDIO), clippable = true),
+    M4A("M4A", "AAC", setOf(Kind.VIDEO, Kind.AUDIO), clippable = true),
+    MP4("MP4", "H.264", setOf(Kind.VIDEO), clippable = true),
+    MP4_720("MP4", "720p", setOf(Kind.VIDEO), clippable = true),
+    COMPRESS("Kompres", "video", setOf(Kind.VIDEO), clippable = true),
+    WHATSAPP("WhatsApp", "≤ 15 MB", setOf(Kind.VIDEO), clippable = true),
+    MUTE("Bisu", "tanpa suara", setOf(Kind.VIDEO), clippable = true),
+    GIF("GIF", "480 px", setOf(Kind.VIDEO), clippable = true),
 
     JPG("JPG", "foto", setOf(Kind.IMAGE)),
     PNG("PNG", "", setOf(Kind.IMAGE)),
@@ -36,10 +45,16 @@ enum class Action(
     SHRINK("Kecilkan", "1920 px", setOf(Kind.IMAGE)),
     IMAGES_PDF("PDF", "gabung", setOf(Kind.IMAGE), combines = true),
 
+    PDF_DOCX("DOCX", "Word", setOf(Kind.PDF)),
+    PDF_TXT("TXT", "teks", setOf(Kind.PDF)),
     PDF_PNG("PNG", "per hal.", setOf(Kind.PDF)),
     PDF_JPG("JPG", "per hal.", setOf(Kind.PDF)),
+    PDF_MERGE("Gabung", "PDF", setOf(Kind.PDF), combines = true, minFiles = 2),
+    PDF_SPLIT("Pisah", "per hal.", setOf(Kind.PDF)),
+    PDF_COMPRESS("Kompres", "PDF", setOf(Kind.PDF)),
 
     TEXT_PDF("PDF", "", setOf(Kind.TEXT)),
+    TEXT_DOCX("DOCX", "Word", setOf(Kind.TEXT)),
     DOCX_PDF("PDF", "teks", setOf(Kind.DOCX)),
     DOCX_TXT("TXT", "", setOf(Kind.DOCX)),
     ;
@@ -50,7 +65,7 @@ enum class Action(
             if (files.isEmpty()) return emptyList()
             val kinds = files.map { it.kind }.toSet()
             if (Kind.OTHER in kinds) return emptyList()
-            return entries.filter { it.kinds.containsAll(kinds) }
+            return entries.filter { it.kinds.containsAll(kinds) && files.size >= it.minFiles }
         }
     }
 }
