@@ -23,6 +23,21 @@ Konsepnya meniru [Filee](https://github.com/KnifeLemon/Filee) (MIT): pilih file,
 - Hasil disimpan di **Download/Konverta**, dan bisa langsung dibuka atau dibagikan dari aplikasi.
 - Minimal Android 8.0.
 
+## Konverta untuk Windows
+
+Folder `desktop/` berisi versi Windows dengan donat dan fitur yang sama (kecuali simpan ke HEIC). File bisa diseret
+ke jendela, dan hasil disimpan **di sebelah file asli**. Video dan audio memakai FFmpeg yang ikut di dalam aplikasi,
+jadi tetap jalan tanpa internet.
+
+Unduh dari **[Releases → Latest](https://github.com/musa-cmyk/konverta/releases/latest)**:
+- `Konverta-Setup-<nomor>.msi`: installer (tanpa hak admin, ada di menu Start).
+- `Konverta-Windows-Portable-<nomor>.zip`: ekstrak, lalu jalankan `Konverta.exe`.
+
+Windows SmartScreen bisa memperingatkan karena installer belum ditandatangani: pilih **More info → Run anyway**.
+
+Build sendiri di Windows: `gradlew :desktop:packageMsi` (taruh `ffmpeg.exe` di `desktop/resources/windows/` dulu),
+atau jalankan langsung dengan `gradlew :desktop:run` (memakai FFmpeg dari PATH).
+
 ## Cara mendapatkan APK
 
 ### Paling mudah
@@ -62,6 +77,8 @@ Dari terminal: `./gradlew assembleRelease` → `app/build/outputs/apk/release/ap
 ## Struktur
 
 ```
+core/                  kode bersama HP + Windows: penyusun teks PDF (Arab), DOCX, GIF
+desktop/               Konverta untuk Windows (Compose Desktop, FFmpeg, PDFBox)
 app/src/main/
   cpp/                 LAME + pembungkus JNI (mp3enc.c, mp3_jni.c, CMakeLists.txt)
   java/com/musacmyk/konverta/
