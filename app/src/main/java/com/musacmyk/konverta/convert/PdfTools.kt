@@ -74,6 +74,26 @@ object PdfTools {
             }
             .filter { it.isNotEmpty() }
 
+    /**
+     * PDFs whose fonts carry no character map give back symbols instead of letters (any script, often Arabic
+     * from old typesetting tools). Such text is useless, so the page is better kept as a picture.
+     */
+    internal fun readable(text: String): Boolean {
+        var letters = 0
+        var junk = 0
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            when {
+                cp == 0xFFFD || cp in 0xE000..0xF8FF || cp in 0xF0000..0x10FFFF -> junk++
+                cp < 0x20 && cp != '\n'.code && cp != '\t'.code -> junk++
+                Character.isLetterOrDigit(cp) -> letters++
+            }
+            i += Character.charCount(cp)
+        }
+        return letters >= 10 && junk * 5 < letters
+    }
+
     // ------------------------------------------------------------------ PDF → DOCX
 
     /**
@@ -95,7 +115,7 @@ object PdfTools {
                     strip.setEndPage(p)
                     val text = strip.getText(doc)
                     val paras = paragraphs(text)
-                    if (paras.sumOf { it.length } >= 20) {
+                    if (paras.sumOf { it.length } >= 20 && readable(text)) {
                         paras.forEach { writer.paragraph(it) }
                     } else {
                         if (renderer == null) {
@@ -105,7 +125,7 @@ object PdfTools {
                         }
                         val jpeg = renderPageJpeg(renderer!!, p - 1)
                         writer.jpeg(jpeg.first, jpeg.second, jpeg.third)
-                        paras.forEach { writer.paragraph(it) }
+                        if (readable(text)) paras.forEach { writer.paragraph(it) }
                     }
                     if (p < pages) writer.pageBreak()
                     onProgress(p.toFloat() / pages)
@@ -149,7 +169,14 @@ object PdfTools {
                     ensureActive()
                     strip.setStartPage(p)
                     strip.setEndPage(p)
-                    paragraphs(strip.getText(doc)).forEach { sb.append(it).append("\n\n") }
+                    val text = strip.getText(doc)
+                    if (text.isBlank()) {
+                        // empty page or a scan: nothing to read
+                    } else if (readable(text)) {
+                        paragraphs(text).forEach { sb.append(it).append("\n\n") }
+                    } else {
+                        sb.append("[Halaman ").append(p).append(": huruf di PDF ini tidak bisa dibaca sebagai teks. Pakai PDF → DOCX untuk menyimpannya sebagai gambar.]\n\n")
+                    }
                     if (p < pages) sb.append("\n")
                     onProgress(p.toFloat() / pages)
                 }

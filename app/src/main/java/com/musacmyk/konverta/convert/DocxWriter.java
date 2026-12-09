@@ -36,10 +36,18 @@ public final class DocxWriter implements Closeable {
     }
 
     private void paragraph(String text, boolean heading) {
-        body.append("<w:p>");
-        if (heading) body.append("<w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr>");
-        body.append("<w:r>");
         String clean = clean(text == null ? "" : text);
+        boolean rtl = isRtl(clean);
+        body.append("<w:p>");
+        if (heading || rtl) {
+            body.append("<w:pPr>");
+            if (heading) body.append("<w:pStyle w:val=\"Heading1\"/>");
+            // Right-to-left paragraph (Arabic, Hebrew, Persian, Urdu): right-aligned, numbers and punctuation in place.
+            if (rtl) body.append("<w:bidi/>");
+            body.append("</w:pPr>");
+        }
+        body.append("<w:r>");
+        if (rtl) body.append("<w:rPr><w:rtl/></w:rPr>");
         int start = 0;
         for (int i = 0; i <= clean.length(); i++) {
             char c = i < clean.length() ? clean.charAt(i) : '\n';
@@ -119,8 +127,8 @@ public final class DocxWriter implements Closeable {
         put("word/styles.xml",
                 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                         + "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
-                        + "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:eastAsia=\"Calibri\" w:cs=\"Calibri\"/>"
-                        + "<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"id-ID\"/></w:rPr></w:rPrDefault>"
+                        + "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:eastAsia=\"Calibri\" w:cs=\"Arial\"/>"
+                        + "<w:sz w:val=\"22\"/><w:szCs w:val=\"24\"/><w:lang w:val=\"id-ID\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault>"
                         + "<w:pPrDefault><w:pPr><w:spacing w:after=\"120\" w:line=\"264\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>"
                         + "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>"
                         + "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/>"
@@ -151,6 +159,18 @@ public final class DocxWriter implements Closeable {
         zip.putNextEntry(new ZipEntry(name));
         zip.write(content.getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
+    }
+
+    /** True when the first letter that has a direction is right-to-left (Unicode bidi "first strong" rule). */
+    static boolean isRtl(String s) {
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            byte d = Character.getDirectionality(cp);
+            if (d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC) return true;
+            if (d == Character.DIRECTIONALITY_LEFT_TO_RIGHT) return false;
+            i += Character.charCount(cp);
+        }
+        return false;
     }
 
     /** Drops characters XML 1.0 does not allow (PDF text often carries stray control codes). */
