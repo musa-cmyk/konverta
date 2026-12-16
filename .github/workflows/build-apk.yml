@@ -89,6 +89,15 @@ jobs:
           KONVERTA_FFMPEG_DIR: ${{ github.workspace }}/desktop/resources/windows
         run: ./gradlew :desktop:test --stacktrace
 
+      - name: Keep test pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-test-output
+          path: |
+            desktop/build/ocr-*.png
+            desktop/build/reports/tests
+
       - name: Build
         shell: bash
         run: ./gradlew :desktop:packageMsi :desktop:createDistributable --stacktrace

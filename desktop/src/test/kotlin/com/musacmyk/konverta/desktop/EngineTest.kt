@@ -106,24 +106,36 @@ class EngineTest {
         assertEquals(2, pages(pdf))
     }
 
+    /** Draws a line the way DesktopText does (Java text layout → outlines), with the given font family. */
+    private fun picture(text: String, family: String): BufferedImage {
+        val img = BufferedImage(1800, 300, BufferedImage.TYPE_INT_RGB)
+        val g = img.createGraphics()
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+        g.color = Color.WHITE; g.fillRect(0, 0, 1800, 300)
+        g.color = Color.BLACK
+        val font = java.awt.Font(family, java.awt.Font.PLAIN, 1).deriveFont(72f)
+        val layout = java.awt.font.TextLayout(text, font, java.awt.font.FontRenderContext(null, true, true))
+        val x = if (layout.isLeftToRight) 100f else 1700f - layout.advance
+        g.fill(layout.getOutline(java.awt.geom.AffineTransform.getTranslateInstance(x.toDouble(), 180.0)))
+        g.dispose()
+        File("build/ocr-$family.png").also { it.parentFile.mkdirs(); javax.imageio.ImageIO.write(img, "png", it) }
+        return img
+    }
+
     @Test
     fun ocrArabicAndLatin() {
-        fun picture(text: String, arabic: Boolean): BufferedImage {
-            val img = BufferedImage(1800, 300, BufferedImage.TYPE_INT_RGB)
-            val g = img.createGraphics()
-            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-            g.color = Color.WHITE; g.fillRect(0, 0, 1800, 300)
-            g.color = Color.BLACK
-            g.font = java.awt.Font("SansSerif", java.awt.Font.PLAIN, 72)
-            val w = g.fontMetrics.stringWidth(text)
-            g.drawString(text, if (arabic) 1700 - w else 100, 180)
-            g.dispose()
-            return img
-        }
-        val latin = com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture("Konverta membaca tulisan", false))
+        val latin = com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture("Konverta membaca tulisan", "SansSerif"))
+        println("OCR latin: $latin")
         assertTrue(latin.contains("Konverta"), latin)
-        val arabic = com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture("بسم الله الرحمن الرحيم", true))
-        assertTrue(arabic.contains("الله") || arabic.contains("الرحمن"), arabic)
+        val results = listOf("SansSerif", "Arial", "Tahoma", "Segoe UI").associateWith { family ->
+            runCatching { com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture("بسم الله الرحمن الرحيم", family)) }
+                .getOrElse { "ERROR ${it.message}" }
+        }
+        results.forEach { (k, v) -> println("OCR arabic [$k]: $v") }
+        println("Fonts: " + java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.filter { it.contains("Arab", true) || it in setOf("Arial", "Tahoma", "Segoe UI") })
+        assertTrue(results.values.any { it.contains("الله") || it.contains("الرحمن") }, results.toString())
+        // DesktopText lays text out with SansSerif: Arabic must come out readable there too.
+        assertTrue(results.getValue("SansSerif").let { it.contains("الله") || it.contains("الرحمن") }, "SansSerif: " + results.getValue("SansSerif"))
     }
 
     @Test

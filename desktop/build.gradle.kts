@@ -45,7 +45,7 @@ tasks.test {
     // CI points this at the bundled ffmpeg.exe; locally FFmpeg from PATH is used.
     System.getenv("KONVERTA_FFMPEG_DIR")?.let { environment("KONVERTA_FFMPEG_DIR", it) }
     environment("KONVERTA_TESSDATA_DIR", project.file("resources/common").absolutePath)
-    testLogging { events("passed", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    testLogging { events("passed", "failed"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
 compose.desktop {
