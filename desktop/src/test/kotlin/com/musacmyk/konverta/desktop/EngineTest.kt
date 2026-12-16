@@ -127,15 +127,13 @@ class EngineTest {
         val latin = com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture("Konverta membaca tulisan", "SansSerif"))
         println("OCR latin: $latin")
         assertTrue(latin.contains("Konverta"), latin)
-        val results = listOf("SansSerif", "Arial", "Tahoma", "Segoe UI").associateWith { family ->
-            runCatching { com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture("بسم الله الرحمن الرحيم", family)) }
-                .getOrElse { "ERROR ${it.message}" }
-        }
-        results.forEach { (k, v) -> println("OCR arabic [$k]: $v") }
-        println("Fonts: " + java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.filter { it.contains("Arab", true) || it in setOf("Arial", "Tahoma", "Segoe UI") })
-        assertTrue(results.values.any { it.contains("الله") || it.contains("الرحمن") }, results.toString())
-        // DesktopText lays text out with SansSerif: Arabic must come out readable there too.
-        assertTrue(results.getValue("SansSerif").let { it.contains("الله") || it.contains("الرحمن") }, "SansSerif: " + results.getValue("SansSerif"))
+        val arabicLine = "بسم الله الرحمن الرحيم"
+        val family = DesktopText.familyFor(arabicLine)
+        println("Font for Arabic: $family")
+        val arabic = com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture(arabicLine, family))
+        println("OCR arabic [$family]: $arabic")
+        // Proves both: text→PDF draws Arabic with this font, and OCR reads it back as real Arabic letters.
+        assertTrue(arabic.contains("الله") || arabic.contains("الرحمن"), "[$family] $arabic")
     }
 
     @Test

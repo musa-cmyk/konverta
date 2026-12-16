@@ -34,8 +34,38 @@ object DesktopText {
 
     private class Placed(val layout: TextLayout, val rtl: Boolean)
 
+    private val installed: Set<String> by lazy {
+        java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.toSet()
+    }
+
+    /**
+     * A font family that really draws [text]'s script. Java's "SansSerif" draws nothing for Arabic on Windows,
+     * so each script gets a Windows font known to cover it (first one installed wins).
+     */
+    fun familyFor(text: String): String {
+        val script = text.codePoints().toArray().asSequence()
+            .map { Character.UnicodeScript.of(it) }
+            .firstOrNull { it != Character.UnicodeScript.COMMON && it != Character.UnicodeScript.INHERITED && it != Character.UnicodeScript.LATIN }
+        val wanted = when (script) {
+            Character.UnicodeScript.ARABIC, Character.UnicodeScript.HEBREW, Character.UnicodeScript.SYRIAC ->
+                listOf("Tahoma", "Segoe UI", "Times New Roman")
+            Character.UnicodeScript.DEVANAGARI, Character.UnicodeScript.BENGALI, Character.UnicodeScript.TAMIL,
+            Character.UnicodeScript.TELUGU, Character.UnicodeScript.GUJARATI, Character.UnicodeScript.GURMUKHI,
+            Character.UnicodeScript.KANNADA, Character.UnicodeScript.MALAYALAM -> listOf("Nirmala UI", "Mangal")
+            Character.UnicodeScript.THAI -> listOf("Leelawadee UI", "Tahoma")
+            Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA ->
+                listOf("Yu Gothic UI", "Microsoft YaHei", "MS Gothic")
+            Character.UnicodeScript.HANGUL -> listOf("Malgun Gothic")
+            Character.UnicodeScript.JAVANESE -> listOf("Javanese Text")
+            null -> listOf("Segoe UI", "Arial")
+            else -> listOf("Segoe UI", "Tahoma")
+        }
+        val pick = wanted.firstOrNull { it in installed && Font(it, Font.PLAIN, 12).canDisplayUpTo(text) == -1 }
+            ?: wanted.firstOrNull { it in installed }
+        return pick ?: "SansSerif"
+    }
+
     suspend fun toPdf(text: String, out: File, onProgress: (Float) -> Unit) = withContext(Dispatchers.Default) {
-        val font = Font("SansSerif", Font.PLAIN, 1).deriveFont(SIZE)
         val frc = FontRenderContext(null, true, true)
         val width = PAGE_W - 2 * MARGIN
         val paragraphs = text.replace("\r\n", "\n").replace('\r', '\n').split('\n')
@@ -59,6 +89,7 @@ object DesktopText {
                 add(null, SIZE * 0.8f)
                 continue
             }
+            val font = Font(familyFor(para), Font.PLAIN, 1).deriveFont(SIZE)
             val str = AttributedString(para.replace('\t', ' ')).apply {
                 addAttribute(TextAttribute.FONT, font)
             }

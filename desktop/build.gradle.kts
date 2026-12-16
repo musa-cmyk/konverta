@@ -42,6 +42,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    jvmArgs("-Dfile.encoding=UTF-8", "-Djna.encoding=UTF-8", "-Dstdout.encoding=UTF-8")
     // CI points this at the bundled ffmpeg.exe; locally FFmpeg from PATH is used.
     System.getenv("KONVERTA_FFMPEG_DIR")?.let { environment("KONVERTA_FFMPEG_DIR", it) }
     environment("KONVERTA_TESSDATA_DIR", project.file("resources/common").absolutePath)
@@ -51,7 +52,7 @@ tasks.test {
 compose.desktop {
     application {
         mainClass = "com.musacmyk.konverta.desktop.MainKt"
-        jvmArgs += listOf("-Xmx2g", "-Dfile.encoding=UTF-8")
+        jvmArgs += listOf("-Xmx2g", "-Dfile.encoding=UTF-8", "-Djna.encoding=UTF-8")
 
         nativeDistributions {
             targetFormats(TargetFormat.Msi)

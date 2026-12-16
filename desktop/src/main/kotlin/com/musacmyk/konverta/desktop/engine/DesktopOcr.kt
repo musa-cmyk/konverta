@@ -12,6 +12,10 @@ import java.io.IOException
  * One [Reader] per document: it picks the language on the first page and keeps it.
  */
 object DesktopOcr {
+    init {
+        // Tesseract hands back UTF-8; without this JNA decodes it as the Windows code page and Arabic becomes "???".
+        System.setProperty("jna.encoding", "UTF-8")
+    }
 
     /** Folder that holds tessdata/: next to the installed app, or the project folder when run from Gradle. */
     private val dataDir: File by lazy {
