@@ -2,6 +2,7 @@ package com.musacmyk.konverta.desktop.engine
 
 import com.musacmyk.konverta.convert.DocxText
 import com.musacmyk.konverta.convert.DocxWriter
+import com.musacmyk.konverta.convert.OcrText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -42,6 +43,8 @@ enum class Action(
     WEBP("WEBP", "", setOf(Kind.IMAGE)),
     SHRINK("Kecilkan", "1920 px", setOf(Kind.IMAGE)),
     IMAGES_PDF("PDF", "gabung", setOf(Kind.IMAGE), combines = true),
+    IMAGE_OCR_TXT("Teks", "OCR", setOf(Kind.IMAGE)),
+    IMAGE_OCR_DOCX("DOCX", "OCR", setOf(Kind.IMAGE)),
 
     PDF_DOCX("DOCX", "Word", setOf(Kind.PDF)),
     PDF_TXT("TXT", "teks", setOf(Kind.PDF)),
@@ -198,6 +201,25 @@ object DesktopConverters {
                         Action.PNG -> DesktopImages.writePng(img, out("$b.png"))
                         Action.WEBP -> DesktopImages.writeWebp(img, out("$b.webp"), work)
                         else -> DesktopImages.writeJpg(img, out("${b}_kecil.jpg"), 82, maxSide = 1920)
+                    }
+                }
+                onProgress(1f)
+            }
+
+            Action.IMAGE_OCR_TXT, Action.IMAGE_OCR_DOCX -> {
+                val img = DesktopImages.read(src, work)
+                onProgress(0.2f)
+                val text = withContext(Dispatchers.Default) { DesktopOcr.Reader().read(img) }
+                if (!OcrText.hasText(text)) throw IOException("Tidak ada tulisan yang terbaca di gambar ini")
+                withContext(Dispatchers.IO) {
+                    if (action == Action.IMAGE_OCR_TXT) {
+                        out("$b.txt").writeText(text + "\n", Charsets.UTF_8)
+                    } else {
+                        out("$b.docx").outputStream().buffered().use { o ->
+                            val w = DocxWriter(o)
+                            OcrText.lines(text).filter { it.isNotBlank() }.forEach { w.paragraph(it) }
+                            w.finish()
+                        }
                     }
                 }
                 onProgress(1f)

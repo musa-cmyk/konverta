@@ -175,6 +175,28 @@ object Converters {
                 MediaConvert.toGif(context, file.uri, out, clip, onProgress)
             })
 
+            Action.IMAGE_OCR_TXT, Action.IMAGE_OCR_DOCX -> {
+                val text = withContext(Dispatchers.Default) {
+                    val bmp = ImageConvert.decode(context, file.uri, 3500)
+                    try {
+                        Ocr.Reader(context).use { it.read(bmp) }
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+                onProgress(0.9f)
+                if (!OcrText.hasText(text)) throw java.io.IOException("Tidak ada tulisan yang terbaca di gambar ini")
+                if (action == Action.IMAGE_OCR_TXT) {
+                    listOf(OutputStore.save(context, "$base.txt", "text/plain") { it.write((text + "\n").toByteArray(Charsets.UTF_8)) })
+                } else {
+                    listOf(OutputStore.save(context, "$base.docx", Kinds.DOCX_MIME) { out ->
+                        val w = DocxWriter(out)
+                        OcrText.lines(text).filter { it.isNotBlank() }.forEach { w.paragraph(it) }
+                        w.finish()
+                    })
+                }.also { onProgress(1f) }
+            }
+
             Action.PDF_DOCX -> listOf(OutputStore.save(context, "$base.docx", Kinds.DOCX_MIME) { out ->
                 PdfTools.toDocx(context, file.uri, out, onProgress)
             })

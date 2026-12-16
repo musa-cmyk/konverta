@@ -14,6 +14,10 @@ Konsepnya meniru [Filee](https://github.com/KnifeLemon/Filee) (MIT): pilih file,
 | **TXT** | PDF (A4), DOCX |
 | **DOCX** | PDF atau TXT (teksnya saja, tanpa gambar dan format) |
 
+**OCR (tulisan dari scan/foto)**: PDF → DOCX/TXT otomatis membaca halaman hasil scan dengan Tesseract (offline),
+dan foto punya irisan **Teks (OCR)** dan **DOCX (OCR)**. Bahasa: Arab, Indonesia, Inggris; dipilih otomatis dari
+halaman pertama. Hasil OCR perlu dicek ulang (harakat, angka, dan simbol seperti ﷺ sering keliru).
+
 **Potong dulu**: untuk satu file video/audio, geser rentang waktu sebelum mengetuk format. Berlaku untuk MP3, M4A, MP4, 720p, Kompres, WhatsApp, Bisu, dan GIF (GIF tanpa potong = 15 detik pertama; dengan potong maks. 30 detik).
 
 \* HEIC/AVIF terbaca di Android 9+ (AVIF di Android 12+).
@@ -96,5 +100,6 @@ Menambah format: tambahkan entri di `Action` (`model/Formats.kt`), lalu tangani 
 
 - Kode Konverta: MIT.
 - PdfBox-Android: Apache License 2.0.
+- Tesseract, Tesseract4Android, Tess4J, model tessdata_fast: Apache License 2.0.
 - LAME (`app/src/main/cpp/lame`): LGPL 2. Lihat `app/src/main/cpp/lame/COPYING`. LAME dibangun sebagai library terpisah (`libmp3lame.so`).
 - Konsep dan desain donat terinspirasi Filee © Myeonggu Kim (KnifeLemon), MIT. Konverta bukan aplikasi resmi Filee.

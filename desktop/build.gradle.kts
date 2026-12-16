@@ -30,6 +30,12 @@ dependencies {
     implementation("com.twelvemonkeys.imageio:imageio-webp:3.11.0")
     implementation("com.twelvemonkeys.imageio:imageio-jpeg:3.11.0")
     implementation("com.drewnoakes:metadata-extractor:2.19.0")
+    // OCR for scanned PDFs and photos (Tesseract; the Windows library ships inside the jar).
+    implementation("net.sourceforge.tess4j:tess4j:5.13.0") {
+        exclude(group = "org.apache.pdfbox") // we use PDFBox 2 ourselves; Tess4J's PDF helpers are not used
+        exclude(group = "org.ghost4j")
+        exclude(group = "org.jboss")
+    }
 
     testImplementation(kotlin("test"))
 }
@@ -38,6 +44,7 @@ tasks.test {
     useJUnitPlatform()
     // CI points this at the bundled ffmpeg.exe; locally FFmpeg from PATH is used.
     System.getenv("KONVERTA_FFMPEG_DIR")?.let { environment("KONVERTA_FFMPEG_DIR", it) }
+    environment("KONVERTA_TESSDATA_DIR", project.file("resources/common").absolutePath)
     testLogging { events("passed", "failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 

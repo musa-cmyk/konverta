@@ -44,6 +44,8 @@ enum class Action(
     HEIC("HEIC", "", setOf(Kind.IMAGE)),
     SHRINK("Kecilkan", "1920 px", setOf(Kind.IMAGE)),
     IMAGES_PDF("PDF", "gabung", setOf(Kind.IMAGE), combines = true),
+    IMAGE_OCR_TXT("Teks", "OCR", setOf(Kind.IMAGE)),
+    IMAGE_OCR_DOCX("DOCX", "OCR", setOf(Kind.IMAGE)),
 
     PDF_DOCX("DOCX", "Word", setOf(Kind.PDF)),
     PDF_TXT("TXT", "teks", setOf(Kind.PDF)),

@@ -2,6 +2,7 @@ package com.musacmyk.konverta.desktop.engine
 
 import com.musacmyk.konverta.convert.DocxWriter
 import com.musacmyk.konverta.convert.LineBuilder
+import com.musacmyk.konverta.convert.OcrText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -168,12 +169,21 @@ object DesktopPdf {
             val strip = stripper()
             val collector = GlyphCollector()
             val renderer = PDFRenderer(doc)
+            val ocr = DesktopOcr.Reader()
             val writer = DocxWriter(out)
             for (p in 1..pages) {
                 ensureActive()
                 val (paras, text) = pageParagraphs(doc, p, collector, strip)
                 if (paras.sumOf { it.length } >= 20 && readable(text)) {
                     paras.forEach { writer.paragraph(it) }
+                    if (p < pages) writer.pageBreak()
+                    onProgress(p.toFloat() / pages)
+                    continue
+                }
+                // A scanned page: read it with OCR; keep it as a picture only if OCR finds no words.
+                val read = ocr.read(ocrImage(renderer, doc, p - 1))
+                if (OcrText.hasText(read)) {
+                    OcrText.lines(read).filter { it.isNotBlank() }.forEach { writer.paragraph(it) }
                 } else {
                     val page = doc.getPage(p - 1)
                     val box = page.cropBox
@@ -195,22 +205,34 @@ object DesktopPdf {
             val pages = doc.numberOfPages
             val strip = stripper()
             val collector = GlyphCollector()
+            val renderer = PDFRenderer(doc)
+            val ocr = DesktopOcr.Reader()
             val sb = StringBuilder()
             for (p in 1..pages) {
                 ensureActive()
                 val (paras, text) = pageParagraphs(doc, p, collector, strip)
-                if (text.isBlank()) {
-                    // empty page or a scan
-                } else if (readable(text)) {
+                if (text.isNotBlank() && readable(text) && paras.sumOf { it.length } >= 20) {
                     paras.forEach { sb.append(it).append("\n\n") }
                 } else {
-                    sb.append("[Halaman ").append(p).append(": huruf di PDF ini tidak bisa dibaca sebagai teks. Pakai PDF → DOCX untuk menyimpannya sebagai gambar.]\n\n")
+                    // Scanned page (or unreadable fonts): OCR it.
+                    val read = ocr.read(ocrImage(renderer, doc, p - 1))
+                    if (OcrText.hasText(read)) sb.append(read).append("\n\n")
+                    else if (readable(text)) paras.forEach { sb.append(it).append("\n\n") }
                 }
                 onProgress(p.toFloat() / pages)
             }
-            if (sb.isBlank()) throw IOException("PDF ini tidak berisi teks (kemungkinan hasil scan). Coba PDF → DOCX.")
+            if (sb.isBlank()) throw IOException("Tidak ada teks yang terbaca di PDF ini, juga dengan OCR.")
             out.write(sb.toString().trimEnd().plus("\n").toByteArray(Charsets.UTF_8))
         }
+    }
+
+    /** A page at OCR resolution (300 dpi, longest side at most 3500 px), in grey. */
+    private fun ocrImage(renderer: PDFRenderer, doc: PDDocument, index: Int): BufferedImage {
+        val box = doc.getPage(index).cropBox
+        var dpi = OcrText.DPI
+        val longest = max(box.width, box.height) / 72f * dpi
+        if (longest > 3500f) dpi *= 3500f / longest
+        return renderer.renderImageWithDPI(index, dpi, ImageType.GRAY)
     }
 
     // ------------------------------------------------------------------ pages → pictures

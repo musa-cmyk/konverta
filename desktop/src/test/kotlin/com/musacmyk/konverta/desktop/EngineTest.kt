@@ -107,6 +107,26 @@ class EngineTest {
     }
 
     @Test
+    fun ocrArabicAndLatin() {
+        fun picture(text: String, arabic: Boolean): BufferedImage {
+            val img = BufferedImage(1800, 300, BufferedImage.TYPE_INT_RGB)
+            val g = img.createGraphics()
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            g.color = Color.WHITE; g.fillRect(0, 0, 1800, 300)
+            g.color = Color.BLACK
+            g.font = java.awt.Font("SansSerif", java.awt.Font.PLAIN, 72)
+            val w = g.fontMetrics.stringWidth(text)
+            g.drawString(text, if (arabic) 1700 - w else 100, 180)
+            g.dispose()
+            return img
+        }
+        val latin = com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture("Konverta membaca tulisan", false))
+        assertTrue(latin.contains("Konverta"), latin)
+        val arabic = com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture("بسم الله الرحمن الرحيم", true))
+        assertTrue(arabic.contains("الله") || arabic.contains("الرحمن"), arabic)
+    }
+
+    @Test
     fun mediaThroughConverters() = runBlocking {
         val video = File(dir, "v.mp4")
         Ffmpeg.run(

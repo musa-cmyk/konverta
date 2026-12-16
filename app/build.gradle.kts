@@ -47,6 +47,9 @@ android {
     buildFeatures {
         compose = true
     }
+    androidResources {
+        noCompress += "traineddata"
+    }
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -75,6 +78,9 @@ dependencies {
 
     // PDF text, merge, split, compress: Apache PDFBox, Android port (Apache 2.0).
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
+    // OCR (scanned PDFs and photos): Tesseract, offline. Models in assets/tessdata.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
 
     // Pictures: HEIC output and EXIF rotation on Android 8.
     implementation("androidx.heifwriter:heifwriter:1.0.0")

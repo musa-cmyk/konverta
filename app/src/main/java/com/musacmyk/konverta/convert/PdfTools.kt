@@ -197,6 +197,7 @@ object PdfTools {
             val doc = open(context, uri)
             var renderer: PdfRenderer? = null
             var fd: ParcelFileDescriptor? = null
+            val ocr = Ocr.Reader(context)
             try {
                 val pages = doc.numberOfPages
                 val strip = stripper()
@@ -213,20 +214,47 @@ object PdfTools {
                                 ?: throw IOException("PDF tidak bisa dibuka")
                             renderer = PdfRenderer(fd!!)
                         }
-                        val jpeg = renderPageJpeg(renderer!!, p - 1)
-                        writer.jpeg(jpeg.first, jpeg.second, jpeg.third)
-                        if (readable(text)) paras.forEach { writer.paragraph(it) }
+                        // A scanned page: read it with OCR; keep it as a picture only if OCR finds no words.
+                        val read = ocrPage(renderer!!, p - 1, ocr)
+                        if (OcrText.hasText(read)) {
+                            OcrText.lines(read).filter { it.isNotBlank() }.forEach { writer.paragraph(it) }
+                        } else {
+                            val jpeg = renderPageJpeg(renderer!!, p - 1)
+                            writer.jpeg(jpeg.first, jpeg.second, jpeg.third)
+                            if (readable(text)) paras.forEach { writer.paragraph(it) }
+                        }
                     }
                     if (p < pages) writer.pageBreak()
                     onProgress(p.toFloat() / pages)
                 }
                 writer.finish()
             } finally {
+                ocr.close()
                 runCatching { renderer?.close() }
                 runCatching { fd?.close() }
                 doc.close()
             }
         }
+
+    /** Renders a page at OCR resolution (300 dpi, longest side at most 3500 px) and reads it. */
+    private fun ocrPage(renderer: PdfRenderer, index: Int, ocr: Ocr.Reader): String {
+        val bmp = renderer.openPage(index).use { page ->
+            var scale = OcrText.DPI / 72f
+            val longest = max(page.width, page.height) * scale
+            if (longest > 3500f) scale *= 3500f / longest
+            val w = max(1, (page.width * scale).roundToInt())
+            val h = max(1, (page.height * scale).roundToInt())
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            b.eraseColor(Color.WHITE)
+            page.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+            b
+        }
+        return try {
+            ocr.read(bmp)
+        } finally {
+            bmp.recycle()
+        }
+    }
 
     private fun renderPageJpeg(renderer: PdfRenderer, index: Int): Triple<ByteArray, Int, Int> {
         renderer.openPage(index).use { page ->
@@ -251,6 +279,9 @@ object PdfTools {
     suspend fun toText(context: Context, uri: Uri, out: OutputStream, onProgress: (Float) -> Unit) =
         withContext(Dispatchers.Default) {
             val doc = open(context, uri)
+            var renderer: PdfRenderer? = null
+            var fd: ParcelFileDescriptor? = null
+            val ocr = Ocr.Reader(context)
             try {
                 val pages = doc.numberOfPages
                 val strip = stripper()
@@ -259,19 +290,27 @@ object PdfTools {
                 for (p in 1..pages) {
                     ensureActive()
                     val (paras, text) = pageParagraphs(doc, p, collector, strip)
-                    if (text.isBlank()) {
-                        // empty page or a scan: nothing to read
-                    } else if (readable(text)) {
+                    if (text.isNotBlank() && readable(text) && paras.sumOf { it.length } >= 20) {
                         paras.forEach { sb.append(it).append("\n\n") }
                     } else {
-                        sb.append("[Halaman ").append(p).append(": huruf di PDF ini tidak bisa dibaca sebagai teks. Pakai PDF → DOCX untuk menyimpannya sebagai gambar.]\n\n")
+                        // Scanned page (or unreadable fonts): OCR it.
+                        if (renderer == null) {
+                            fd = context.contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("PDF tidak bisa dibuka")
+                            renderer = PdfRenderer(fd!!)
+                        }
+                        val read = ocrPage(renderer!!, p - 1, ocr)
+                        if (OcrText.hasText(read)) sb.append(read).append("\n\n")
+                        else if (readable(text)) paras.forEach { sb.append(it).append("\n\n") }
                     }
                     if (p < pages) sb.append("\n")
                     onProgress(p.toFloat() / pages)
                 }
-                if (sb.isBlank()) throw IOException("PDF ini tidak berisi teks (kemungkinan hasil scan). Coba PDF → DOCX.")
+                if (sb.isBlank()) throw IOException("Tidak ada teks yang terbaca di PDF ini, juga dengan OCR.")
                 out.write(sb.toString().trimEnd().plus("\n").toByteArray(Charsets.UTF_8))
             } finally {
+                ocr.close()
+                runCatching { renderer?.close() }
+                runCatching { fd?.close() }
                 doc.close()
             }
         }

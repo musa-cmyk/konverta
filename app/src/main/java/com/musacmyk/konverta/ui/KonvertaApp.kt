@@ -216,7 +216,8 @@ private fun Hints(actions: List<Action>, working: Boolean, status: String, onCan
             val notes = buildList {
                 if (Action.GIF in actions) add("GIF: ${MediaConvert.GIF_MAX_SECONDS} detik pertama (atau bagian yang dipotong, maks. ${MediaConvert.GIF_MAX_CLIP_SECONDS} detik), ${MediaConvert.GIF_FPS} fps.")
                 if (Action.COMPRESS in actions) add("Kompres: maks. 720p, ±1,5 Mbps. WhatsApp: total ±15 MB.")
-                if (Action.PDF_DOCX in actions) add("PDF → DOCX: teks jadi paragraf yang bisa diedit; halaman hasil scan masuk sebagai gambar. Tabel dan tata letak tidak ikut.")
+                if (Action.PDF_DOCX in actions) add("PDF → DOCX/TXT: halaman hasil scan dibaca dengan OCR (Arab, Indonesia, Inggris; ±3–8 detik per halaman). Hasil OCR perlu dicek ulang.")
+                if (Action.IMAGE_OCR_TXT in actions) add("Teks/DOCX (OCR): mengambil tulisan dari foto atau scan (Arab, Indonesia, Inggris).")
                 if (Action.PDF_COMPRESS in actions) add("Kompres PDF mengecilkan gambar di dalamnya; PDF yang isinya hanya teks tidak banyak berubah.")
                 if (Action.PDF_MERGE in actions) add("Gabung PDF mengikuti urutan file yang dipilih.")
                 if (Action.IMAGES_PDF in actions) add("PDF menggabungkan semua foto sesuai urutan pilih.")

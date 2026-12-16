@@ -280,7 +280,7 @@ private fun DropCard(dragging: Boolean, onPick: () -> Unit) {
             Button(onClick = onPick) { Text("Pilih file") }
             Text(
                 "Video & audio → MP3, M4A, MP4, kompres, WhatsApp, GIF, potong\n" +
-                    "Foto → JPG, PNG, WEBP, PDF\n" +
+                    "Foto → JPG, PNG, WEBP, PDF, teks (OCR)\n" +
                     "PDF → DOCX, TXT, gambar · gabung, pisah, kompres PDF\n" +
                     "TXT → PDF/DOCX · DOCX → PDF/TXT",
                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
@@ -365,7 +365,8 @@ private fun Hints(actions: List<Action>, working: Boolean, status: String, onCan
             val notes = buildList {
                 if (Action.GIF in actions) add("GIF: ${DesktopConverters.GIF_MAX_SECONDS} detik pertama (atau bagian yang dipotong, maks. ${DesktopConverters.GIF_MAX_CLIP_SECONDS} detik).")
                 if (Action.COMPRESS in actions) add("Kompres: maks. 720p, ±1,5 Mbps. WhatsApp: total ±15 MB.")
-                if (Action.PDF_DOCX in actions) add("PDF → DOCX: teks jadi paragraf yang bisa diedit; halaman scan masuk sebagai gambar.")
+                if (Action.PDF_DOCX in actions) add("PDF → DOCX/TXT: halaman hasil scan dibaca dengan OCR (Arab, Indonesia, Inggris). Hasil OCR perlu dicek ulang.")
+                if (Action.IMAGE_OCR_TXT in actions) add("Teks/DOCX (OCR): mengambil tulisan dari foto atau scan.")
                 if (Action.IMAGES_PDF in actions) add("PDF menggabungkan semua foto sesuai urutan pilih.")
                 if (Action.DOCX_PDF in actions) add("DOCX → PDF: hanya teksnya, tanpa gambar & format.")
             }
