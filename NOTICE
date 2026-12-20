@@ -63,6 +63,9 @@ Windows (MSI / portable ZIP)
 - TwelveMonkeys ImageIO — BSD-3-Clause.
 - metadata-extractor, XMPCore — Apache-2.0 / BSD-3-Clause.
 - Compose Multiplatform, Kotlin, kotlinx.coroutines — Apache-2.0.
+- Lept4J, Guava, Apache Commons IO, Apache Commons Logging — Apache-2.0.
+- Bouncy Castle — MIT (Bouncy Castle Licence). SLF4J — MIT.
+- Skiko (Compose graphics) — Apache-2.0.
 - Java runtime (OpenJDK, bundled by jpackage) — GPL-2.0 with Classpath Exception.
 
 Inspirasi / Inspiration
