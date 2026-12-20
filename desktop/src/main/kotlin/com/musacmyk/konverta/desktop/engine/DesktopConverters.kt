@@ -1,5 +1,6 @@
 package com.musacmyk.konverta.desktop.engine
 
+import com.musacmyk.konverta.convert.DocScanner
 import com.musacmyk.konverta.convert.DocxText
 import com.musacmyk.konverta.convert.DocxWriter
 import com.musacmyk.konverta.convert.OcrText
@@ -43,6 +44,9 @@ enum class Action(
     WEBP("WEBP", "", setOf(Kind.IMAGE)),
     SHRINK("Kecilkan", "1920 px", setOf(Kind.IMAGE)),
     IMAGES_PDF("PDF", "gabung", setOf(Kind.IMAGE), combines = true),
+    SCAN_PDF("Scan", "PDF H/P", setOf(Kind.IMAGE), combines = true),
+    SCAN_COLOR("Scan", "PDF warna", setOf(Kind.IMAGE), combines = true),
+    SCAN_JPG("Scan", "JPG", setOf(Kind.IMAGE)),
     IMAGE_OCR_TXT("Teks", "OCR", setOf(Kind.IMAGE)),
     IMAGE_OCR_DOCX("DOCX", "OCR", setOf(Kind.IMAGE)),
 
@@ -123,12 +127,24 @@ object DesktopConverters {
         try {
             if (action.combines) {
                 val first = files.first().file
-                val name = if (action == Action.PDF_MERGE) "Gabungan ${files.size} PDF.pdf"
-                else if (files.size == 1) base(first.name) + ".pdf" else "Gabungan ${files.size} gambar.pdf"
+                val scan = action == Action.SCAN_PDF || action == Action.SCAN_COLOR
+                val name = when {
+                    action == Action.PDF_MERGE -> "Gabungan ${files.size} PDF.pdf"
+                    scan && files.size == 1 -> base(first.name) + " (scan).pdf"
+                    scan -> "Scan ${files.size} halaman.pdf"
+                    files.size == 1 -> base(first.name) + ".pdf"
+                    else -> "Gabungan ${files.size} gambar.pdf"
+                }
                 val out = target(first, name)
                 try {
-                    if (action == Action.PDF_MERGE) DesktopPdf.merge(files.map { it.file }, out) { progress(it, "Menggabungkan PDF") }
-                    else DesktopImages.toPdf(files.map { it.file }, out, work) { progress(it, "Menyusun PDF") }
+                    when (action) {
+                        Action.PDF_MERGE -> DesktopPdf.merge(files.map { it.file }, out) { progress(it, "Menggabungkan PDF") }
+                        Action.SCAN_PDF, Action.SCAN_COLOR -> DesktopImages.scanToPdf(
+                            files.map { it.file }, out, work,
+                            if (action == Action.SCAN_PDF) DocScanner.Mode.BW else DocScanner.Mode.COLOR,
+                        ) { progress(it, "Memindai halaman") }
+                        else -> DesktopImages.toPdf(files.map { it.file }, out, work) { progress(it, "Menyusun PDF") }
+                    }
                     results += out
                 } catch (e: CancellationException) {
                     out.delete(); throw e
@@ -206,6 +222,15 @@ object DesktopConverters {
                 onProgress(1f)
             }
 
+            Action.SCAN_JPG -> {
+                val img = DesktopImages.read(src, work)
+                onProgress(0.3f)
+                val scanned = withContext(Dispatchers.Default) { DesktopImages.scan(img, DocScanner.Mode.COLOR) }
+                onProgress(0.8f)
+                withContext(Dispatchers.IO) { DesktopImages.writeJpg(scanned, out("$b (scan).jpg"), 90) }
+                onProgress(1f)
+            }
+
             Action.IMAGE_OCR_TXT, Action.IMAGE_OCR_DOCX -> {
                 val img = DesktopImages.read(src, work)
                 onProgress(0.2f)
@@ -258,7 +283,7 @@ object DesktopConverters {
                 onProgress(1f)
             }
 
-            Action.IMAGES_PDF, Action.PDF_MERGE -> error("handled in run()")
+            Action.IMAGES_PDF, Action.PDF_MERGE, Action.SCAN_PDF, Action.SCAN_COLOR -> error("handled in run()")
         }
     }
 

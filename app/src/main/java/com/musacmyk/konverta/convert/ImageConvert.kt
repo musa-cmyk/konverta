@@ -119,6 +119,43 @@ object ImageConvert {
     }
 
     /** All pictures, in the order chosen, into one A4 PDF: one picture per page, fitted with a small margin. */
+    /** Photo of a page → straightened, cleaned "scan" (see DocScanner). */
+    fun scan(src: Bitmap, mode: DocScanner.Mode): Bitmap {
+        val px = IntArray(src.width * src.height)
+        src.getPixels(px, 0, src.width, 0, 0, src.width, src.height)
+        val r = DocScanner.scan(DocScanner.Picture(src.width, src.height, px), mode)
+        return Bitmap.createBitmap(r.argb, r.width, r.height, Bitmap.Config.ARGB_8888)
+    }
+
+    /** One scanned page per photo, each page sized to its sheet (A4 width), no margins. */
+    suspend fun scanToPdf(
+        context: Context,
+        uris: List<Uri>,
+        out: OutputStream,
+        mode: DocScanner.Mode,
+        onProgress: (Float) -> Unit,
+    ) = withContext(Dispatchers.Default) {
+        val doc = PdfDocument()
+        try {
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+            uris.forEachIndexed { i, uri ->
+                ensureActive()
+                val src = decode(context, uri, maxSide = 3200)
+                val bmp = try { scan(src, mode) } finally { src.recycle() }
+                val pageW = if (bmp.width > bmp.height) 842 else 595
+                val pageH = max(1, (pageW.toFloat() * bmp.height / bmp.width).roundToInt())
+                val page = doc.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, i + 1).create())
+                page.canvas.drawBitmap(bmp, null, RectF(0f, 0f, pageW.toFloat(), pageH.toFloat()), paint)
+                doc.finishPage(page)
+                bmp.recycle()
+                onProgress((i + 1f) / uris.size)
+            }
+            doc.writeTo(out)
+        } finally {
+            doc.close()
+        }
+    }
+
     suspend fun imagesToPdf(
         context: Context,
         uris: List<Uri>,

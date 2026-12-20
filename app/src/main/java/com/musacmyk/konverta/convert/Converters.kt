@@ -67,17 +67,23 @@ object Converters {
         val work = File(context.cacheDir, "work").apply { mkdirs() }
         try {
             if (action.combines) {
+                val scan = action == Action.SCAN_PDF || action == Action.SCAN_COLOR
                 val name = when {
                     action == Action.PDF_MERGE -> "Gabungan ${files.size} PDF.pdf"
+                    scan && files.size == 1 -> Names.base(files[0].name) + " (scan).pdf"
+                    scan -> "Scan ${files.size} halaman.pdf"
                     files.size == 1 -> Names.base(files[0].name) + ".pdf"
                     else -> "Gabungan ${files.size} gambar.pdf"
                 }
                 try {
                     results += OutputStore.save(context, name, "application/pdf") { out ->
-                        if (action == Action.PDF_MERGE) {
-                            PdfTools.merge(context, files.map { it.uri }, out) { p -> progress(p, "Menggabungkan PDF") }
-                        } else {
-                            ImageConvert.imagesToPdf(context, files.map { it.uri }, out) { p -> progress(p, "Menyusun PDF") }
+                        when (action) {
+                            Action.PDF_MERGE -> PdfTools.merge(context, files.map { it.uri }, out) { p -> progress(p, "Menggabungkan PDF") }
+                            Action.SCAN_PDF, Action.SCAN_COLOR -> ImageConvert.scanToPdf(
+                                context, files.map { it.uri }, out,
+                                if (action == Action.SCAN_PDF) DocScanner.Mode.BW else DocScanner.Mode.COLOR,
+                            ) { p -> progress(p, "Memindai halaman") }
+                            else -> ImageConvert.imagesToPdf(context, files.map { it.uri }, out) { p -> progress(p, "Menyusun PDF") }
                         }
                     }
                 } catch (e: CancellationException) {
@@ -174,6 +180,20 @@ object Converters {
             Action.GIF -> listOf(OutputStore.save(context, "$base.gif", "image/gif") { out ->
                 MediaConvert.toGif(context, file.uri, out, clip, onProgress)
             })
+
+            Action.SCAN_JPG -> {
+                val bmp = withContext(Dispatchers.Default) {
+                    val src = ImageConvert.decode(context, file.uri, 3200)
+                    try { ImageConvert.scan(src, DocScanner.Mode.COLOR) } finally { src.recycle() }
+                }
+                onProgress(0.8f)
+                try {
+                    listOf(OutputStore.save(context, "$base (scan).jpg", "image/jpeg") { ImageConvert.writeJpg(bmp, it, 90) })
+                        .also { onProgress(1f) }
+                } finally {
+                    bmp.recycle()
+                }
+            }
 
             Action.IMAGE_OCR_TXT, Action.IMAGE_OCR_DOCX -> {
                 val text = withContext(Dispatchers.Default) {
@@ -296,7 +316,7 @@ object Converters {
                 }
             }
 
-            Action.IMAGES_PDF, Action.PDF_MERGE -> error("handled in run()")
+            Action.IMAGES_PDF, Action.PDF_MERGE, Action.SCAN_PDF, Action.SCAN_COLOR -> error("handled in run()")
         }
     }
 

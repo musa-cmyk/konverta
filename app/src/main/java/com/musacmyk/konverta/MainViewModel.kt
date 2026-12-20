@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.musacmyk.konverta.convert.Clip
 import com.musacmyk.konverta.convert.Converters
 import com.musacmyk.konverta.model.Action
+import com.musacmyk.konverta.model.Kind
 import com.musacmyk.konverta.model.InputFile
 import com.musacmyk.konverta.model.ResultItem
 import kotlinx.coroutines.CancellationException
@@ -62,6 +63,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+    }
+
+    /** Adds pictures (e.g. a new camera shot) after the selected pictures; anything else is replaced. */
+    fun addInputs(uris: List<Uri>) {
+        val current = _state.value.files
+        val keep = if (current.isNotEmpty() && current.all { it.kind == Kind.IMAGE }) current.map { it.uri } else emptyList()
+        setInputs(keep + uris)
     }
 
     fun clearInputs() {
