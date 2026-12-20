@@ -51,7 +51,11 @@ import com.musacmyk.konverta.desktop.engine.Clip
 import com.musacmyk.konverta.desktop.engine.DesktopConverters
 import com.musacmyk.konverta.desktop.engine.InputFile
 import com.musacmyk.konverta.desktop.engine.Kind
+import com.musacmyk.konverta.convert.KONVERTA
+import com.musacmyk.konverta.desktop.standar.APP_VERSION
+import com.musacmyk.konverta.desktop.standar.AboutSheet
 import com.musacmyk.konverta.desktop.standar.BellButton
+import com.musacmyk.konverta.desktop.standar.WINDOWS_COMPONENTS
 import com.musacmyk.konverta.desktop.standar.DonateSheet
 import com.musacmyk.konverta.desktop.standar.DonationAskDialog
 import com.musacmyk.konverta.desktop.standar.Panel
@@ -182,6 +186,7 @@ fun main() = application {
                 Item("Periksa pembaruan", onClick = { standar.checkNow(); standar.panel = Panel.BELL })
                 Separator()
                 Item("☕ Dukung Pengembang", onClick = { standar.panel = Panel.DONATE })
+                Item("Tentang Konverta", onClick = { standar.panel = Panel.ABOUT })
             }
         }
         // Drop files anywhere on the window, as in Filee.
@@ -233,7 +238,13 @@ fun App(model: AppModel, standar: StandarModel, onPick: () -> Unit) {
     when (standar.panel) {
         Panel.BELL -> NotificationsSheet(ui, onCheck = standar::checkNow, onClose = { standar.panel = null; standar.markAllRead() })
         Panel.DONATE -> DonateSheet(ui.donation, onClose = { standar.panel = null })
-        else -> {}
+        Panel.ABOUT -> AboutSheet(
+            app = KONVERTA, version = APP_VERSION, components = WINDOWS_COMPONENTS,
+            onCheckUpdate = { standar.checkNow(); standar.panel = Panel.BELL },
+            onDonate = { standar.panel = Panel.DONATE },
+            onClose = { standar.panel = null },
+        )
+        null -> {}
     }
     ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
     if (ui.askDonation && standar.panel != Panel.DONATE) {
@@ -290,7 +301,7 @@ fun App(model: AppModel, standar: StandarModel, onPick: () -> Unit) {
                     item { Text("Hasil · disimpan di sebelah file asli", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
                     items(state.results) { ResultRow(it) }
                 }
-                item { Footer(onDonate = { standar.panel = Panel.DONATE }) }
+                item { Footer(onDonate = { standar.panel = Panel.DONATE }, onAbout = { standar.panel = Panel.ABOUT }) }
             }
         }
     }
@@ -304,6 +315,7 @@ private fun Header(unread: Int, onBell: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
             BellButton(unread, onBell)
         }
+        Text(KONVERTA.byline, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
         Text("Seret file ke sini, klik format, selesai. Semua file diproses di komputer ini, tidak pernah diunggah.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
     }
@@ -450,10 +462,13 @@ private fun showInFolder(file: File) {
 }
 
 @Composable
-private fun Footer(onDonate: () -> Unit) {
+private fun Footer(onDonate: () -> Unit, onAbout: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        TextButton(onClick = onDonate) { Text("☕ Dukung Pengembang") }
-        Text("Terinspirasi Filee (MIT) · FFmpeg (GPL) · Apache PDFBox (Apache 2.0)",
+        Row {
+            TextButton(onClick = onDonate) { Text("☕ Dukung Pengembang") }
+            TextButton(onClick = onAbout) { Text("Tentang") }
+        }
+        Text("${KONVERTA.createdBy} · GPL-3.0-or-later",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
         Spacer(Modifier.height(2.dp))
     }

@@ -48,6 +48,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.musacmyk.konverta.MainViewModel
+import com.musacmyk.konverta.convert.KONVERTA
+import com.musacmyk.konverta.standar.ANDROID_COMPONENTS
+import com.musacmyk.konverta.standar.AboutSheet
 import com.musacmyk.konverta.standar.BellButton
 import com.musacmyk.konverta.standar.DonateSheet
 import com.musacmyk.konverta.standar.DonationAskDialog
@@ -71,7 +74,16 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
     }
     ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
     var showDonate by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     if (showDonate) DonateSheet(ui.donation, onClose = { showDonate = false })
+    if (showAbout) {
+        AboutSheet(
+            app = KONVERTA, version = standar.version, components = ANDROID_COMPONENTS,
+            onCheckUpdate = { showAbout = false; standar.checkNow(); showBell = true },
+            onDonate = { showAbout = false; showDonate = true },
+            onClose = { showAbout = false },
+        )
+    }
     if (ui.askDonation && !showDonate) {
         DonationAskDialog(
             onSupport = { standar.donateSupported(); showDonate = true },
@@ -169,7 +181,7 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
                 items(state.results) { ResultRow(it) }
             }
 
-            item { Footer(onDonate = { showDonate = true }) }
+            item { Footer(onDonate = { showDonate = true }, onAbout = { showAbout = true }) }
         }
     }
 }
@@ -187,6 +199,7 @@ private fun Header(unread: Int, onBell: () -> Unit) {
             )
             BellButton(unread, onBell)
         }
+        Text(KONVERTA.byline, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
         Text(
             "Pilih file, ketuk format, selesai. Semua file diproses di HP, tidak pernah diunggah.",
             style = MaterialTheme.typography.bodyMedium,
@@ -345,9 +358,12 @@ private fun ResultRow(item: ResultItem) {
 }
 
 @Composable
-private fun Footer(onDonate: () -> Unit) {
+private fun Footer(onDonate: () -> Unit, onAbout: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        TextButton(onClick = onDonate) { Text("☕ Dukung Pengembang") }
+        Row {
+            TextButton(onClick = onDonate) { Text("☕ Dukung Pengembang") }
+            TextButton(onClick = onAbout) { Text("Tentang") }
+        }
         Text(
             "Hasil disimpan di Download/${OutputStore.FOLDER}",
             style = MaterialTheme.typography.labelSmall,
@@ -355,7 +371,7 @@ private fun Footer(onDonate: () -> Unit) {
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            "Terinspirasi Filee (MIT) · MP3 oleh LAME (LGPL)",
+            "${KONVERTA.createdBy} · GPL-3.0-or-later",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
         )
