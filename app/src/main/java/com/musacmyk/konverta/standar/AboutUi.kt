@@ -31,6 +31,7 @@ data class Component(val name: String, val license: String, val url: String)
 val ANDROID_COMPONENTS = listOf(
     Component("LAME (encoder MP3)", "LGPL-2.0-or-later", "https://lame.sourceforge.io"),
     Component("Tesseract OCR + Tesseract4Android", "Apache-2.0", "https://github.com/adaptech-cz/Tesseract4Android"),
+    Component("PdfBox-Android", "Apache-2.0", "https://github.com/TomRoush/PdfBox-Android"),
     Component("AndroidX, Jetpack Compose, Media3", "Apache-2.0", "https://developer.android.com/jetpack/androidx"),
     Component("Ide awal: Filee oleh KnifeLemon", "MIT", "https://github.com/KnifeLemon/Filee"),
 )

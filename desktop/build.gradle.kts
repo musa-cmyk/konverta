@@ -36,6 +36,7 @@ dependencies {
         exclude(group = "org.apache.pdfbox") // we use PDFBox 2 ourselves; Tess4J's PDF helpers are not used
         exclude(group = "org.ghost4j")
         exclude(group = "org.jboss")
+        exclude(group = "com.github.jai-imageio") // not needed for doOCR(BufferedImage); its licence carries an extra disclaimer
     }
 
     testImplementation(kotlin("test"))
@@ -59,6 +60,9 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "Konverta"
+            licenseFile.set(rootProject.file("LICENSE"))
+            vendor = "musa-cmyk · Ruang Digital"
+            copyright = "© 2026 musa-cmyk · Ruang Digital. GPL-3.0-or-later."
             packageVersion = providers.gradleProperty("appVersion").getOrElse("1.1.0")
             description = "Konversi file di komputer: video, audio, foto, PDF, dokumen"
             vendor = "musa-cmyk"

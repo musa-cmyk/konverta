@@ -34,6 +34,8 @@ jobs:
           echo "Using NDK $NDK_VERSION"
           ./gradlew :standar:test :app:assembleRelease --stacktrace -PndkVersion="$NDK_VERSION" \
             -PappVersion="$APP_VERSION" -PappVersionCode="${{ github.run_number }}"
+          echo "== Libraries inside the APK (licence check) =="
+          ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath -PndkVersion="$NDK_VERSION" | grep -oE '[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+:[^ ]+' | sort -u
 
       - name: Rename APK
         run: |
@@ -94,6 +96,10 @@ jobs:
         env:
           KONVERTA_FFMPEG_DIR: ${{ github.workspace }}/desktop/resources/windows
         run: ./gradlew :desktop:test --stacktrace -PappVersion="$APP_VERSION"
+
+      - name: List shipped libraries (licence check)
+        shell: bash
+        run: ./gradlew -q :desktop:dependencies --configuration runtimeClasspath | grep -oE '[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+:[^ ]+' | sort -u
 
       - name: Keep test pictures
         if: always()
