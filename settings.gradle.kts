@@ -17,4 +17,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Konverta"
-include(":app", ":core", ":desktop")
+include(":app", ":core", ":desktop", ":standar")

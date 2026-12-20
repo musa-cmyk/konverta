@@ -6,6 +6,9 @@
     <uses-sdk tools:overrideLibrary="androidx.heifwriter" />
 
     <!-- Only Android 8–9 need this to save into Download/Konverta; newer versions use MediaStore. -->
+    <!-- Only for the bell: two GET requests (meta/info.json and the latest GitHub release). Files are never uploaded. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />

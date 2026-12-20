@@ -46,7 +46,7 @@ atau jalankan langsung dengan `gradlew :desktop:run` (memakai FFmpeg dari PATH).
 
 ### Paling mudah
 
-Buka **[Releases → Latest](https://github.com/musa-cmyk/konverta/releases/latest)** dari HP, unduh file `.apk`, lalu pasang.
+Buka **[Releases → Latest](https://github.com/musa-cmyk/konverta/releases/latest)** dari HP, unduh file `.apk`, lalu pasang. Setelah terpasang, versi baru diberitahukan lewat ikon lonceng di aplikasi.
 
 ### Lewat GitHub (build sendiri, tanpa install apa pun di komputer)
 
@@ -96,10 +96,72 @@ app/src/main/
 
 Menambah format: tambahkan entri di `Action` (`model/Formats.kt`), lalu tangani di `Converters.convertOne`.
 
+## Dukung Proyek Ini
+
+Konverta gratis, tanpa iklan, dan semua fiturnya terbuka untuk semua orang. Kalau aplikasi ini membantu, kamu bisa mentraktir kopi pengembangnya:
+
+- **Saweria:** https://saweria.co/pixeldev (bisa QRIS, e-wallet, transfer)
+- Di aplikasi: **☕ Dukung Pengembang** di bagian bawah layar utama (Windows: menu **Bantuan**).
+
+Donasi tidak membuka fitur apa pun; tidak berdonasi pun semuanya tetap jalan. Aplikasi hanya bertanya sekali, setelah 10 konversi berhasil, dan bisa dimatikan dengan "Jangan tampilkan lagi".
+
+## Notifikasi & pengumuman (`meta/info.json`)
+
+Lonceng di pojok kanan atas aplikasi membaca dua alamat, paling sering sekali tiap 6 jam (atau saat **Periksa sekarang** ditekan):
+
+1. `https://raw.githubusercontent.com/musa-cmyk/konverta/main/meta/info.json` untuk pengumuman,
+2. rilis terbaru di GitHub Releases, untuk pemberitahuan **Update tersedia**.
+
+Tidak ada pelacakan atau data yang dikirim. Kalau sedang offline, aplikasi diam saja dan memakai salinan terakhir.
+
+Cara menulis pengumuman: edit `meta/info.json` di branch `main`, lalu commit. Contoh:
+
+```json
+{
+  "schema": 1,
+  "announcements": [
+    {
+      "id": "2027-01-05-fitur-baru",
+      "type": "info",
+      "title": "Fitur baru: kompres PDF",
+      "body": "Sekarang PDF bisa dikecilkan langsung dari menu PDF.",
+      "url": "https://github.com/musa-cmyk/konverta/releases/latest",
+      "date": "2027-01-05",
+      "pinned": false,
+      "minVersion": "1.1.0",
+      "maxVersion": ""
+    }
+  ],
+  "donation": {
+    "saweria": "https://saweria.co/pixeldev",
+    "trakteer": "",
+    "github": "",
+    "message": "Aplikasi ini gratis, tanpa iklan, dan open source. Kalau terbantu, traktir kopi pengembangnya 🙏"
+  }
+}
+```
+
+- `id` harus unik dan jangan diubah setelah terbit (dipakai untuk status "sudah dibaca"). Format tanggal di depan memudahkan.
+- `type`: `info` (biasa), `update`, atau `penting` (muncul sekali sebagai dialog saat aplikasi dibuka).
+- `pinned: true` menaruhnya paling atas.
+- `minVersion` / `maxVersion` (boleh kosong) membatasi versi aplikasi yang melihatnya, misalnya peringatan khusus pengguna versi lama.
+- `url` (boleh kosong) memunculkan tombol **Buka**.
+- `trakteer` / `github` yang diisi memunculkan tombol tambahannya di layar donasi.
+
+Pemberitahuan update muncul otomatis saat ada rilis baru bertag `vX.Y.Z` yang lebih tinggi dari versi terpasang. Isi catatan rilis menjadi changelog-nya, dan tombolnya langsung mengunduh `.apk` (HP) atau `.msi` (Windows). Update tidak pernah dipaksa.
+
 ## Lisensi
 
-- Kode Konverta: MIT.
-- PdfBox-Android: Apache License 2.0.
-- Tesseract, Tesseract4Android, Tess4J, model tessdata_fast: Apache License 2.0.
+Sejak versi 1.1, Konverta dirilis di bawah **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. Lihat [`LICENSE`](LICENSE).
+
+Ada satu ketentuan tambahan menurut GPL-3.0 pasal 7(b), tertulis di [`NOTICE`](NOTICE): setiap salinan atau turunan wajib tetap menampilkan atribusi **"Dibuat oleh musa-cmyk · Ruang Digital"** beserta tautan ke https://github.com/musa-cmyk/konverta di layar **Tentang** aplikasi. Atribusi ini hanya tampil di aplikasi; file hasil konversi tidak pernah diberi watermark.
+
+Rilis sebelumnya (tag `build-1` sampai `build-15`) tetap berlisensi MIT seperti saat dirilis. Perubahan lisensi hanya berlaku untuk versi 1.1 ke atas.
+
+Komponen pihak ketiga (semuanya kompatibel dengan GPL-3.0, rincian di `NOTICE`):
+
 - LAME (`app/src/main/cpp/lame`): LGPL 2. Lihat `app/src/main/cpp/lame/COPYING`. LAME dibangun sebagai library terpisah (`libmp3lame.so`).
+- FFmpeg (versi Windows): build GPL dari [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), dijalankan sebagai program terpisah. Kode sumber: https://github.com/FFmpeg/FFmpeg.
+- PdfBox-Android, Apache PDFBox, Tesseract, Tesseract4Android, Tess4J, model tessdata_fast, AndroidX, Compose, Media3: Apache License 2.0.
+- TwelveMonkeys ImageIO: BSD-3-Clause.
 - Konsep dan desain donat terinspirasi Filee © Myeonggu Kim (KnifeLemon), MIT. Konverta bukan aplikasi resmi Filee.

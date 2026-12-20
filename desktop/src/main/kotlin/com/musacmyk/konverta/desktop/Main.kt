@@ -31,6 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.window.MenuBar
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +51,17 @@ import com.musacmyk.konverta.desktop.engine.Clip
 import com.musacmyk.konverta.desktop.engine.DesktopConverters
 import com.musacmyk.konverta.desktop.engine.InputFile
 import com.musacmyk.konverta.desktop.engine.Kind
+import com.musacmyk.konverta.convert.KONVERTA
+import com.musacmyk.konverta.desktop.standar.APP_VERSION
+import com.musacmyk.konverta.desktop.standar.AboutSheet
+import com.musacmyk.konverta.desktop.standar.BellButton
+import com.musacmyk.konverta.desktop.standar.WINDOWS_COMPONENTS
+import com.musacmyk.konverta.desktop.standar.DonateSheet
+import com.musacmyk.konverta.desktop.standar.DonationAskDialog
+import com.musacmyk.konverta.desktop.standar.Panel
+import com.musacmyk.konverta.desktop.standar.ImportantDialog
+import com.musacmyk.konverta.desktop.standar.NotificationsSheet
+import com.musacmyk.konverta.desktop.standar.StandarModel
 import com.musacmyk.konverta.desktop.ui.Donut
 import com.musacmyk.konverta.desktop.ui.KonvertaTheme
 import kotlinx.coroutines.CancellationException
@@ -162,8 +177,18 @@ class AppModel {
 
 fun main() = application {
     val model = remember { AppModel() }
+    val standar = remember { StandarModel() }
     val windowState = rememberWindowState(size = DpSize(560.dp, 860.dp))
     Window(onCloseRequest = ::exitApplication, title = "Konverta", state = windowState) {
+        MenuBar {
+            Menu("Bantuan", mnemonic = 'B') {
+                Item("Notifikasi", onClick = { standar.panel = Panel.BELL })
+                Item("Periksa pembaruan", onClick = { standar.checkNow(); standar.panel = Panel.BELL })
+                Separator()
+                Item("☕ Dukung Pengembang", onClick = { standar.panel = Panel.DONATE })
+                Item("Tentang Konverta", onClick = { standar.panel = Panel.ABOUT })
+            }
+        }
         // Drop files anywhere on the window, as in Filee.
         DisposableEffect(Unit) {
             val target = object : DropTarget() {
@@ -191,7 +216,7 @@ fun main() = application {
             onDispose { window.contentPane.dropTarget = null }
         }
         KonvertaTheme {
-            App(model) {
+            App(model, standar) {
                 val dialog = FileDialog(null as Frame?, "Pilih file", FileDialog.LOAD).apply { isMultipleMode = true }
                 dialog.isVisible = true
                 model.setInputs(dialog.files?.toList().orEmpty())
@@ -207,8 +232,35 @@ private fun expand(files: List<File>): List<File> =
 // ---------------------------------------------------------------------------------------------- screen
 
 @Composable
-fun App(model: AppModel, onPick: () -> Unit) {
+fun App(model: AppModel, standar: StandarModel, onPick: () -> Unit) {
     val state by model.state.collectAsState()
+    val ui by standar.state.collectAsState()
+    when (standar.panel) {
+        Panel.BELL -> NotificationsSheet(ui, onCheck = standar::checkNow, onClose = { standar.panel = null; standar.markAllRead() })
+        Panel.DONATE -> DonateSheet(ui.donation, onClose = { standar.panel = null })
+        Panel.ABOUT -> AboutSheet(
+            app = KONVERTA, version = APP_VERSION, components = WINDOWS_COMPONENTS,
+            onCheckUpdate = { standar.checkNow(); standar.panel = Panel.BELL },
+            onDonate = { standar.panel = Panel.DONATE },
+            onClose = { standar.panel = null },
+        )
+        null -> {}
+    }
+    ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
+    if (ui.askDonation && standar.panel != Panel.DONATE) {
+        DonationAskDialog(
+            onSupport = { standar.donateSupported(); standar.panel = Panel.DONATE },
+            onLater = standar::donateLater,
+            onNever = standar::donateNever,
+        )
+    }
+    // Each finished file counts as one successful conversion (for the one-time donation ask).
+    var seenResults by remember { mutableStateOf(state.results.size) }
+    LaunchedEffect(state.results.size) {
+        val now = state.results.size
+        repeat((now - seenResults).coerceAtLeast(0)) { standar.recordSuccess() }
+        seenResults = now
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
@@ -216,7 +268,7 @@ fun App(model: AppModel, onPick: () -> Unit) {
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item { Header() }
+                item { Header(ui.unread) { standar.panel = Panel.BELL } }
                 if (state.files.isEmpty()) {
                     item { DropCard(state.dragging, onPick) }
                 } else {
@@ -249,17 +301,22 @@ fun App(model: AppModel, onPick: () -> Unit) {
                     item { Text("Hasil · disimpan di sebelah file asli", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
                     items(state.results) { ResultRow(it) }
                 }
-                item { Footer() }
+                item { Footer(onDonate = { standar.panel = Panel.DONATE }, onAbout = { standar.panel = Panel.ABOUT }) }
             }
         }
     }
 }
 
 @Composable
-private fun Header() {
+private fun Header(unread: Int, onBell: () -> Unit) {
     Column {
-        Text("Konverta", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("Seret file ke sini, klik format, selesai. Semua diproses di komputer ini, tanpa internet.",
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Konverta", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            BellButton(unread, onBell)
+        }
+        Text(KONVERTA.byline, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+        Text("Seret file ke sini, klik format, selesai. Semua file diproses di komputer ini, tidak pernah diunggah.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
     }
 }
@@ -405,9 +462,13 @@ private fun showInFolder(file: File) {
 }
 
 @Composable
-private fun Footer() {
+private fun Footer(onDonate: () -> Unit, onAbout: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Terinspirasi Filee (MIT) · FFmpeg (GPL) · Apache PDFBox (Apache 2.0)",
+        Row {
+            TextButton(onClick = onDonate) { Text("☕ Dukung Pengembang") }
+            TextButton(onClick = onAbout) { Text("Tentang") }
+        }
+        Text("${KONVERTA.createdBy} · GPL-3.0-or-later",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
         Spacer(Modifier.height(2.dp))
     }

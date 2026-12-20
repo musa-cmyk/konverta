@@ -1,0 +1,73 @@
+Konverta
+Copyright (C) 2026 musa-cmyk · Ruang Digital
+https://github.com/musa-cmyk/konverta
+
+Program ini perangkat lunak bebas: Anda boleh mendistribusikan ulang dan/atau
+mengubahnya menurut ketentuan GNU General Public License yang diterbitkan oleh
+Free Software Foundation, versi 3 atau (sesuai pilihan Anda) versi yang lebih
+baru (GPL-3.0-or-later). Program ini didistribusikan dengan harapan berguna,
+tetapi TANPA JAMINAN APA PUN. Teks lengkap lisensi ada di berkas LICENSE.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version (GPL-3.0-or-later). It is distributed WITHOUT ANY WARRANTY. See LICENSE.
+
+--------------------------------------------------------------------------------
+KETENTUAN TAMBAHAN / ADDITIONAL TERMS (GPL-3.0 pasal/section 7(b))
+--------------------------------------------------------------------------------
+
+[ID] Ketentuan tambahan (GPL-3.0 pasal 7b): Setiap salinan atau karya turunan
+dari perangkat lunak ini wajib tetap menampilkan atribusi "Dibuat oleh
+musa-cmyk · Ruang Digital" beserta tautan ke repositori asli
+https://github.com/musa-cmyk/konverta pada layar Tentang (Appropriate Legal
+Notices) aplikasi.
+
+[EN] Additional term (GPL-3.0 section 7(b)): Every copy or derivative work of
+this software must keep displaying the attribution "Dibuat oleh musa-cmyk ·
+Ruang Digital" ("Made by musa-cmyk · Ruang Digital") together with a link to
+the original repository https://github.com/musa-cmyk/konverta on the
+application's About screen (its Appropriate Legal Notices).
+
+Ketentuan ini hanya tentang atribusi. Ini tidak membatasi hak Anda untuk
+memakai, mengubah, atau membagikan program. Berkas hasil konversi milik
+pengguna tidak pernah diberi watermark.
+This term only concerns attribution. It does not restrict your rights to use,
+modify or share the program. Files converted by users are never watermarked.
+
+--------------------------------------------------------------------------------
+KOMPONEN PIHAK KETIGA / THIRD-PARTY COMPONENTS
+--------------------------------------------------------------------------------
+
+Semua komponen di bawah ini kompatibel dengan GPL-3.0.
+All components below are compatible with GPL-3.0.
+
+Android (APK)
+- LAME MP3 encoder — LGPL-2.0-or-later. Source is included in this repository:
+  app/src/main/cpp/lame (see its COPYING). Built as a separate libmp3lame.so.
+- Tesseract OCR, Tesseract4Android, tessdata_fast models — Apache-2.0.
+- PdfBox-Android — Apache-2.0.
+- AndroidX, Jetpack Compose, Media3, Kotlin — Apache-2.0.
+
+Windows (MSI / portable ZIP)
+- FFmpeg (ffmpeg.exe, ffprobe.exe) — GPL-3.0-or-later build from
+  https://github.com/BtbN/FFmpeg-Builds ("win64-gpl"). Corresponding source:
+  https://github.com/FFmpeg/FFmpeg and the build scripts at the address above.
+  FFmpeg is run as a separate program.
+- Apache PDFBox, FontBox — Apache-2.0.
+- Tess4J, Tesseract OCR, tessdata_fast models — Apache-2.0.
+- jai-imageio-core (used by Tess4J) — BSD-3-Clause with a "not designed for
+  nuclear facilities" acknowledgement (a disclaimer, not a use restriction).
+  https://github.com/jai-imageio/jai-imageio-core
+- JNA — Apache-2.0 (dual-licensed LGPL-2.1/Apache-2.0).
+- TwelveMonkeys ImageIO — BSD-3-Clause.
+- metadata-extractor, XMPCore — Apache-2.0 / BSD-3-Clause.
+- Compose Multiplatform, Kotlin, kotlinx.coroutines — Apache-2.0.
+- Lept4J, Guava, Apache Commons IO, Apache Commons Logging — Apache-2.0.
+- Bouncy Castle — MIT (Bouncy Castle Licence). SLF4J — MIT.
+- Skiko (Compose graphics) — Apache-2.0.
+- Java runtime (OpenJDK, bundled by jpackage) — GPL-2.0 with Classpath Exception.
+
+Inspirasi / Inspiration
+- Konsep dan desain donat terinspirasi Filee © Myeonggu Kim (KnifeLemon), MIT.
+  https://github.com/KnifeLemon/Filee — Konverta bukan aplikasi resmi Filee.

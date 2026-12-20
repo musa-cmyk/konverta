@@ -14,8 +14,9 @@ android {
         applicationId = "com.musacmyk.konverta"
         minSdk = 26 // Android 8.0
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // CI sets these from the build number (1.1.<n>); the bell compares them with the newest GitHub release.
+        versionCode = providers.gradleProperty("appVersionCode").getOrElse("1").toInt()
+        versionName = providers.gradleProperty("appVersion").getOrElse("1.1.0")
         ndk {
             // Real phones (arm64, older 32-bit arm) and the emulator (x86_64).
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -46,6 +47,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     androidResources {
         noCompress += "traineddata"
@@ -64,6 +66,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
