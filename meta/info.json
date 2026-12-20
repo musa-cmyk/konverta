@@ -2,6 +2,17 @@
   "schema": 1,
   "announcements": [
     {
+      "id": "2026-12-21-kunci-tetap",
+      "type": "penting",
+      "title": "Update berikutnya: uninstall sekali saja",
+      "body": "Mulai versi berikutnya, Konverta memakai tanda tangan tetap sehingga update bisa langsung dipasang tanpa menghapus aplikasi. Untuk pindah ke tanda tangan baru ini, hapus (uninstall) Konverta sekali, lalu pasang versi terbaru. Setelah itu tidak perlu lagi.",
+      "url": "https://github.com/musa-cmyk/konverta/releases/latest",
+      "date": "2026-12-21",
+      "pinned": true,
+      "minVersion": "",
+      "maxVersion": "1.1.23"
+    },
+    {
       "id": "2026-12-20-selamat-datang",
       "type": "info",
       "title": "Selamat datang di Konverta 👋",

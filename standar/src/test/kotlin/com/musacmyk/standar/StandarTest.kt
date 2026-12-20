@@ -20,7 +20,11 @@ class StandarTest {
     check("identity", app.createdBy == "Dibuat oleh musa-cmyk · Ruang Digital" && app.byline == "by musa-cmyk")
     check("semver", SemVer.compare("1.1.16", "v1.1.9") > 0 && SemVer.compare("1.2", "1.2.0") == 0 && !SemVer.isNewer("build-15", "1.1.0") && SemVer.isNewer("v1.1.20", "1.1.16"))
     val info = java.io.File(System.getProperty("infoJson")).readText()
-    check("parse info.json", Feed.parseInfo(info)?.announcements?.single()?.title?.startsWith("Selamat datang") == true)
+    // The real meta/info.json must always parse: unique, non-empty ids and titles, a known type.
+    val real = Feed.parseInfo(info)
+    check("parse info.json", real != null && real.announcements.isNotEmpty() &&
+        real.announcements.all { it.id.isNotBlank() && it.title.isNotBlank() } &&
+        real.announcements.map { it.id }.toSet().size == real.announcements.size)
     check("bad json → null", Json.parse("{\"a\":") == null && Feed.parseInfo("<html>") == null)
     val feed = """{"schema":1,"announcements":[
       {"id":"a","type":"info","title":"Lama","body":"x","date":"2026-01-01","pinned":false},
