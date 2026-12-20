@@ -32,6 +32,7 @@ val WINDOWS_COMPONENTS = listOf(
     Component("Apache PDFBox", "Apache-2.0", "https://pdfbox.apache.org"),
     Component("Tesseract OCR + Tess4J", "Apache-2.0", "https://github.com/nguyenq/tess4j"),
     Component("TwelveMonkeys ImageIO", "BSD-3-Clause", "https://github.com/haraldk/TwelveMonkeys"),
+    Component("jai-imageio-core", "BSD-3-Clause", "https://github.com/jai-imageio/jai-imageio-core"),
     Component("metadata-extractor", "Apache-2.0", "https://github.com/drewnoakes/metadata-extractor"),
     Component("Compose Multiplatform, Kotlin", "Apache-2.0", "https://github.com/JetBrains/compose-multiplatform"),
     Component("Java runtime (OpenJDK)", "GPL-2.0 + Classpath Exception", "https://openjdk.org"),

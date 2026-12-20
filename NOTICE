@@ -56,6 +56,9 @@ Windows (MSI / portable ZIP)
   FFmpeg is run as a separate program.
 - Apache PDFBox, FontBox — Apache-2.0.
 - Tess4J, Tesseract OCR, tessdata_fast models — Apache-2.0.
+- jai-imageio-core (used by Tess4J) — BSD-3-Clause with a "not designed for
+  nuclear facilities" acknowledgement (a disclaimer, not a use restriction).
+  https://github.com/jai-imageio/jai-imageio-core
 - JNA — Apache-2.0 (dual-licensed LGPL-2.1/Apache-2.0).
 - TwelveMonkeys ImageIO — BSD-3-Clause.
 - metadata-extractor, XMPCore — Apache-2.0 / BSD-3-Clause.

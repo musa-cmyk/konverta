@@ -36,7 +36,6 @@ dependencies {
         exclude(group = "org.apache.pdfbox") // we use PDFBox 2 ourselves; Tess4J's PDF helpers are not used
         exclude(group = "org.ghost4j")
         exclude(group = "org.jboss")
-        exclude(group = "com.github.jai-imageio") // not needed for doOCR(BufferedImage); its licence carries an extra disclaimer
     }
 
     testImplementation(kotlin("test"))
