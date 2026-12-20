@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,10 @@ import com.musacmyk.konverta.desktop.engine.Clip
 import com.musacmyk.konverta.desktop.engine.DesktopConverters
 import com.musacmyk.konverta.desktop.engine.InputFile
 import com.musacmyk.konverta.desktop.engine.Kind
+import com.musacmyk.konverta.desktop.standar.BellButton
+import com.musacmyk.konverta.desktop.standar.ImportantDialog
+import com.musacmyk.konverta.desktop.standar.NotificationsSheet
+import com.musacmyk.konverta.desktop.standar.StandarModel
 import com.musacmyk.konverta.desktop.ui.Donut
 import com.musacmyk.konverta.desktop.ui.KonvertaTheme
 import kotlinx.coroutines.CancellationException
@@ -162,6 +168,7 @@ class AppModel {
 
 fun main() = application {
     val model = remember { AppModel() }
+    val standar = remember { StandarModel() }
     val windowState = rememberWindowState(size = DpSize(560.dp, 860.dp))
     Window(onCloseRequest = ::exitApplication, title = "Konverta", state = windowState) {
         // Drop files anywhere on the window, as in Filee.
@@ -191,7 +198,7 @@ fun main() = application {
             onDispose { window.contentPane.dropTarget = null }
         }
         KonvertaTheme {
-            App(model) {
+            App(model, standar) {
                 val dialog = FileDialog(null as Frame?, "Pilih file", FileDialog.LOAD).apply { isMultipleMode = true }
                 dialog.isVisible = true
                 model.setInputs(dialog.files?.toList().orEmpty())
@@ -207,8 +214,12 @@ private fun expand(files: List<File>): List<File> =
 // ---------------------------------------------------------------------------------------------- screen
 
 @Composable
-fun App(model: AppModel, onPick: () -> Unit) {
+fun App(model: AppModel, standar: StandarModel, onPick: () -> Unit) {
     val state by model.state.collectAsState()
+    val ui by standar.state.collectAsState()
+    var showBell by remember { mutableStateOf(false) }
+    if (showBell) NotificationsSheet(ui, onCheck = standar::checkNow, onClose = { showBell = false; standar.markAllRead() })
+    ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
@@ -216,7 +227,7 @@ fun App(model: AppModel, onPick: () -> Unit) {
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item { Header() }
+                item { Header(ui.unread) { showBell = true } }
                 if (state.files.isEmpty()) {
                     item { DropCard(state.dragging, onPick) }
                 } else {
@@ -256,10 +267,14 @@ fun App(model: AppModel, onPick: () -> Unit) {
 }
 
 @Composable
-private fun Header() {
+private fun Header(unread: Int, onBell: () -> Unit) {
     Column {
-        Text("Konverta", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("Seret file ke sini, klik format, selesai. Semua diproses di komputer ini, tanpa internet.",
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Konverta", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            BellButton(unread, onBell)
+        }
+        Text("Seret file ke sini, klik format, selesai. Semua file diproses di komputer ini, tidak pernah diunggah.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
     }
 }

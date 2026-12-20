@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "announcements": [
+    {
+      "id": "2026-12-20-selamat-datang",
+      "type": "info",
+      "title": "Selamat datang di Konverta 👋",
+      "body": "Konverta sekarang punya lonceng ini: info dan versi baru akan muncul di sini, jadi tidak perlu membuka GitHub. Semua konversi tetap diproses di perangkatmu, tanpa iklan.",
+      "url": "https://github.com/musa-cmyk/konverta",
+      "date": "2026-12-20",
+      "pinned": false
+    }
+  ],
+  "donation": {
+    "saweria": "https://saweria.co/pixeldev",
+    "trakteer": "",
+    "github": "",
+    "message": "Aplikasi ini gratis, tanpa iklan, dan open source. Kalau terbantu, traktir kopi pengembangnya 🙏"
+  }
+}

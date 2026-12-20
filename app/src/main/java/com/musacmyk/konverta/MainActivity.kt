@@ -14,11 +14,13 @@ import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.musacmyk.konverta.model.Kinds
+import com.musacmyk.konverta.standar.StandarViewModel
 import com.musacmyk.konverta.ui.KonvertaApp
 import com.musacmyk.konverta.ui.KonvertaTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+    private val standar: StandarViewModel by viewModels()
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         vm.setInputs(uris)
@@ -40,7 +42,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             KonvertaTheme {
-                KonvertaApp(vm = vm, onPickFiles = {
+                KonvertaApp(vm = vm, standar = standar, onPickFiles = {
                     pickFiles.launch(arrayOf("video/*", "audio/*", "image/*", "application/pdf", "text/*", Kinds.DOCX_MIME))
                 })
             }

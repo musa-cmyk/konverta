@@ -2,11 +2,15 @@ name: Build APK & Windows
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'feat/**' ]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# Version = 1.1.<build number>; releases are tagged v<version> so the in-app bell can compare them (semver).
+env:
+  APP_VERSION: 1.1.${{ github.run_number }}
 
 jobs:
   build:
@@ -28,12 +32,13 @@ jobs:
           NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
           NDK_VERSION="$(basename "$NDK_DIR")"
           echo "Using NDK $NDK_VERSION"
-          ./gradlew :app:assembleRelease --stacktrace -PndkVersion="$NDK_VERSION"
+          ./gradlew :standar:test :app:assembleRelease --stacktrace -PndkVersion="$NDK_VERSION" \
+            -PappVersion="$APP_VERSION" -PappVersionCode="${{ github.run_number }}"
 
       - name: Rename APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/Konverta-${{ github.run_number }}.apk
+          cp app/build/outputs/apk/release/app-release.apk out/Konverta-${{ env.APP_VERSION }}.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -45,11 +50,12 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Konverta build ${{ github.run_number }}
+          tag_name: v${{ env.APP_VERSION }}
+          name: Konverta v${{ env.APP_VERSION }}
           body: |
             Android: unduh file .apk, buka di HP, lalu izinkan instal dari sumber ini.
             Windows: Konverta-Setup-*.msi (installer) atau Konverta-Windows-Portable-*.zip (tanpa instal, ekstrak lalu jalankan Konverta.exe).
+            Aplikasi memberi tahu versi baru lewat ikon lonceng.
             Commit ${{ github.sha }}.
           make_latest: true
           files: out/*.apk
@@ -87,7 +93,7 @@ jobs:
         shell: bash
         env:
           KONVERTA_FFMPEG_DIR: ${{ github.workspace }}/desktop/resources/windows
-        run: ./gradlew :desktop:test --stacktrace
+        run: ./gradlew :desktop:test --stacktrace -PappVersion="$APP_VERSION"
 
       - name: Keep test pictures
         if: always()
@@ -100,15 +106,15 @@ jobs:
 
       - name: Build
         shell: bash
-        run: ./gradlew :desktop:packageMsi :desktop:createDistributable --stacktrace
+        run: ./gradlew :desktop:packageMsi :desktop:createDistributable --stacktrace -PappVersion="$APP_VERSION"
 
       - name: Collect
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           $msi = Get-ChildItem desktop/build/compose/binaries/main/msi -Filter *.msi | Select-Object -First 1
-          Copy-Item $msi.FullName "out/Konverta-Setup-${{ github.run_number }}.msi"
-          Compress-Archive -Path desktop/build/compose/binaries/main/app/Konverta -DestinationPath "out/Konverta-Windows-Portable-${{ github.run_number }}.zip"
+          Copy-Item $msi.FullName "out/Konverta-Setup-${{ env.APP_VERSION }}.msi"
+          Compress-Archive -Path desktop/build/compose/binaries/main/app/Konverta -DestinationPath "out/Konverta-Windows-Portable-${{ env.APP_VERSION }}.zip"
           Get-ChildItem out | Format-Table Name, Length
 
       - uses: actions/upload-artifact@v4
@@ -120,5 +126,5 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
+          tag_name: v${{ env.APP_VERSION }}
           files: out/*

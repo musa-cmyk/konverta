@@ -35,6 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,6 +47,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.musacmyk.konverta.MainViewModel
+import com.musacmyk.konverta.standar.BellButton
+import com.musacmyk.konverta.standar.ImportantDialog
+import com.musacmyk.konverta.standar.NotificationsSheet
+import com.musacmyk.konverta.standar.StandarViewModel
 import com.musacmyk.konverta.convert.MediaConvert
 import com.musacmyk.konverta.convert.OutputStore
 import com.musacmyk.konverta.model.Action
@@ -52,8 +59,14 @@ import com.musacmyk.konverta.model.Kind
 import com.musacmyk.konverta.model.ResultItem
 
 @Composable
-fun KonvertaApp(vm: MainViewModel, onPickFiles: () -> Unit) {
+fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () -> Unit) {
     val state by vm.state.collectAsState()
+    val ui by standar.state.collectAsState()
+    var showBell by remember { mutableStateOf(false) }
+    if (showBell) {
+        NotificationsSheet(ui, onCheck = standar::checkNow, onClose = { showBell = false; standar.markAllRead() })
+    }
+    ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
     val view = LocalView.current
     DisposableEffect(state.working) {
         view.keepScreenOn = state.working
@@ -66,7 +79,7 @@ fun KonvertaApp(vm: MainViewModel, onPickFiles: () -> Unit) {
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item { Header() }
+            item { Header(unread = ui.unread, onBell = { showBell = true }) }
 
             if (state.files.isEmpty()) {
                 item { PickCard(onPickFiles) }
@@ -143,11 +156,20 @@ fun KonvertaApp(vm: MainViewModel, onPickFiles: () -> Unit) {
 }
 
 @Composable
-private fun Header() {
+private fun Header(unread: Int, onBell: () -> Unit) {
     Column {
-        Text("Konverta", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Konverta",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            BellButton(unread, onBell)
+        }
         Text(
-            "Pilih file, ketuk format, selesai. Semua diproses di HP, tanpa internet.",
+            "Pilih file, ketuk format, selesai. Semua file diproses di HP, tidak pernah diunggah.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
         )

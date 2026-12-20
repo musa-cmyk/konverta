@@ -22,6 +22,7 @@ dependencies {
     implementation(project(":core"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
+    implementation("org.jetbrains.compose.material:material-icons-core:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
 
     // PDF: text (with the same Arabic-aware line builder as the phone), pages, merge, split, compress.
@@ -52,12 +53,13 @@ tasks.test {
 compose.desktop {
     application {
         mainClass = "com.musacmyk.konverta.desktop.MainKt"
-        jvmArgs += listOf("-Xmx2g", "-Dfile.encoding=UTF-8", "-Djna.encoding=UTF-8")
+        val appVersion = providers.gradleProperty("appVersion").getOrElse("1.1.0")
+        jvmArgs += listOf("-Xmx2g", "-Dfile.encoding=UTF-8", "-Djna.encoding=UTF-8", "-Dkonverta.version=$appVersion")
 
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "Konverta"
-            packageVersion = "1.0.0"
+            packageVersion = providers.gradleProperty("appVersion").getOrElse("1.1.0")
             description = "Konversi file di komputer: video, audio, foto, PDF, dokumen"
             vendor = "musa-cmyk"
             copyright = "MIT. FFmpeg: GPL. Apache PDFBox: Apache 2.0."
