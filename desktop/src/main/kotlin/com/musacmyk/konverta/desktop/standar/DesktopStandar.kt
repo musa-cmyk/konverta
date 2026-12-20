@@ -7,6 +7,9 @@ import com.musacmyk.standar.KeyValueStore
 import com.musacmyk.standar.NotificationItem
 import com.musacmyk.standar.Notifications
 import com.musacmyk.standar.Platform
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -79,8 +82,13 @@ data class StandarUi(
     val askDonation: Boolean = false,
 )
 
+/** Extra screens that the menu bar and the main screen can both open. */
+enum class Panel { BELL, DONATE, ABOUT }
+
 /** Bell (notifications + updates) and donation state, same behaviour as the phone. */
 class StandarModel {
+    /** Which extra screen is open (null = none). */
+    var panel by mutableStateOf<Panel?>(null)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val store = PrefsStore()
     private val notifications = Notifications(KONVERTA, Platform.WINDOWS, APP_VERSION, store, ::httpGet)

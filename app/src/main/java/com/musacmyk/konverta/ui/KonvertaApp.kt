@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.musacmyk.konverta.MainViewModel
 import com.musacmyk.konverta.standar.BellButton
+import com.musacmyk.konverta.standar.DonateSheet
+import com.musacmyk.konverta.standar.DonationAskDialog
 import com.musacmyk.konverta.standar.ImportantDialog
 import com.musacmyk.konverta.standar.NotificationsSheet
 import com.musacmyk.konverta.standar.StandarViewModel
@@ -67,6 +70,22 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
         NotificationsSheet(ui, onCheck = standar::checkNow, onClose = { showBell = false; standar.markAllRead() })
     }
     ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
+    var showDonate by remember { mutableStateOf(false) }
+    if (showDonate) DonateSheet(ui.donation, onClose = { showDonate = false })
+    if (ui.askDonation && !showDonate) {
+        DonationAskDialog(
+            onSupport = { standar.donateSupported(); showDonate = true },
+            onLater = standar::donateLater,
+            onNever = standar::donateNever,
+        )
+    }
+    // Each finished file counts as one successful conversion (for the one-time donation ask).
+    var seenResults by remember { mutableStateOf(state.results.size) }
+    LaunchedEffect(state.results.size) {
+        val now = state.results.size
+        repeat((now - seenResults).coerceAtLeast(0)) { standar.recordSuccess() }
+        seenResults = now
+    }
     val view = LocalView.current
     DisposableEffect(state.working) {
         view.keepScreenOn = state.working
@@ -150,7 +169,7 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
                 items(state.results) { ResultRow(it) }
             }
 
-            item { Footer() }
+            item { Footer(onDonate = { showDonate = true }) }
         }
     }
 }
@@ -326,8 +345,9 @@ private fun ResultRow(item: ResultItem) {
 }
 
 @Composable
-private fun Footer() {
+private fun Footer(onDonate: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        TextButton(onClick = onDonate) { Text("☕ Dukung Pengembang") }
         Text(
             "Hasil disimpan di Download/${OutputStore.FOLDER}",
             style = MaterialTheme.typography.labelSmall,
