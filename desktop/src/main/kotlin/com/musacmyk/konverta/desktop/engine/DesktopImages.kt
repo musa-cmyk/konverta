@@ -1,5 +1,6 @@
 package com.musacmyk.konverta.desktop.engine
 
+import com.musacmyk.konverta.convert.DocScanner
 import com.drew.imaging.ImageMetadataReader
 import com.drew.metadata.exif.ExifIFD0Directory
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +99,37 @@ object DesktopImages {
     }
 
     /** All pictures, in the order chosen, into one A4 PDF: one per page, fitted with a small margin. */
+    /** Photo of a page → straightened, cleaned "scan" (see DocScanner). */
+    fun scan(img: BufferedImage, mode: DocScanner.Mode): BufferedImage {
+        val src = DesktopPdf.flatten(img, 3200)
+        val p = DocScanner.Picture(src.width, src.height, src.getRGB(0, 0, src.width, src.height, null, 0, src.width))
+        val r = DocScanner.scan(p, mode)
+        val type = if (mode == DocScanner.Mode.COLOR) BufferedImage.TYPE_INT_RGB else BufferedImage.TYPE_BYTE_GRAY
+        return BufferedImage(r.width, r.height, type).also { it.setRGB(0, 0, r.width, r.height, r.argb, 0, r.width) }
+    }
+
+    /** One scanned page per photo, each page sized to its sheet (A4 width), no margins. */
+    suspend fun scanToPdf(files: List<File>, out: File, work: File, mode: DocScanner.Mode, onProgress: (Float) -> Unit) =
+        withContext(Dispatchers.IO) {
+            PDDocument().use { doc ->
+                files.forEachIndexed { i, f ->
+                    ensureActive()
+                    val img = scan(read(f, work), mode)
+                    val landscape = img.width > img.height
+                    val pw = if (landscape) PDRectangle.A4.height else PDRectangle.A4.width
+                    val box = PDRectangle(pw, pw * img.height / img.width)
+                    val page = PDPage(box)
+                    doc.addPage(page)
+                    // Black-and-white pages compress far better losslessly; colour pages as JPEG.
+                    val x = if (mode == DocScanner.Mode.COLOR) JPEGFactory.createFromImage(doc, img, 0.85f)
+                    else org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory.createFromImage(doc, img)
+                    PDPageContentStream(doc, page).use { cs -> cs.drawImage(x, 0f, 0f, box.width, box.height) }
+                    onProgress((i + 1f) / max(1, files.size))
+                }
+                doc.save(out)
+            }
+        }
+
     suspend fun toPdf(files: List<File>, out: File, work: File, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
         PDDocument().use { doc ->
             files.forEachIndexed { i, f ->

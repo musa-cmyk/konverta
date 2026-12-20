@@ -9,7 +9,7 @@ Konsepnya meniru [Filee](https://github.com/KnifeLemon/Filee) (MIT): pilih file,
 |---|---|
 | **Video** (MP4, MOV, MKV, WEBM, 3GP, …) | MP3 (192 / 320 / 128 kbps), M4A, MP4 (H.264), MP4 720p, Kompres (720p ±1,5 Mbps), WhatsApp (±15 MB), Bisu (tanpa suara), GIF |
 | **Audio** (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, AMR, …) | MP3 (192 / 320 / 128 kbps), M4A |
-| **Foto** (JPG, PNG, WEBP, HEIC, GIF, BMP, AVIF\*) | JPG, PNG, WEBP, HEIC\*\*, Kecilkan (1920 px), PDF (semua foto digabung jadi satu PDF) |
+| **Foto** (JPG, PNG, WEBP, HEIC, GIF, BMP, AVIF\*) | JPG, PNG, WEBP, HEIC\*\*, Kecilkan (1920 px), PDF (semua foto digabung jadi satu PDF), **Scan** dokumen (tepi kertas dicari otomatis, diluruskan, bayangan dihapus; PDF hitam-putih, PDF warna, atau JPG) |
 | **PDF** | DOCX (teks bisa diedit; halaman scan jadi gambar), TXT, PNG/JPG per halaman, Gabung (2+ PDF), Pisah per halaman, Kompres |
 | **TXT** | PDF (A4), DOCX |
 | **DOCX** | PDF atau TXT (teksnya saja, tanpa gambar dan format) |
@@ -26,6 +26,8 @@ halaman pertama. Hasil OCR perlu dicek ulang (harakat, angka, dan simbol seperti
 - Buka file lewat tombol **Pilih file**, atau dari Galeri / File Manager / WhatsApp: **Bagikan → Konverta** (bisa banyak file sekaligus).
 - Hasil disimpan di **Download/Konverta**, dan bisa langsung dibuka atau dibagikan dari aplikasi.
 - Minimal Android 8.0.
+
+**Kamera (HP):** tombol 📷 Kamera memotret dokumen langsung; "📷 Tambah foto" menambah halaman berikutnya, lalu pilih *Scan* untuk jadi satu PDF.
 
 ## Konverta untuk Windows
 

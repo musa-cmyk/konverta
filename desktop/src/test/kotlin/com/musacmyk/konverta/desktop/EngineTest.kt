@@ -122,6 +122,46 @@ class EngineTest {
         return img
     }
 
+    /** A tilted sheet with text on a dark table, like a phone photo. */
+    private fun photoOfPage(): BufferedImage {
+        val img = BufferedImage(1800, 1400, BufferedImage.TYPE_INT_RGB)
+        val g = img.createGraphics()
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+        g.color = Color(70, 52, 38); g.fillRect(0, 0, img.width, img.height)
+        val sheet = java.awt.Polygon(intArrayOf(560, 1300, 1360, 430), intArrayOf(120, 200, 1300, 1220), 4)
+        g.color = Color(232, 236, 238); g.fillPolygon(sheet)
+        g.color = Color(30, 30, 30)
+        g.font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 34)
+        for (i in 0 until 14) g.drawString("Baris ${i + 1} dokumen scan", 600 - i * 8, 260 + i * 66)
+        g.dispose()
+        return img
+    }
+
+    @Test
+    fun scanPhotoToPdfAndJpg() = runBlocking {
+        val photo = File(dir, "foto halaman.jpg")
+        DesktopImages.writeJpg(photoOfPage(), photo, 92)
+        val img = DesktopImages.read(photo, dir)
+        val p = com.musacmyk.konverta.convert.DocScanner.Picture(img.width, img.height, img.getRGB(0, 0, img.width, img.height, null, 0, img.width))
+        val quad = com.musacmyk.konverta.convert.DocScanner.findPage(p)
+        assertTrue(quad != null, "page corners found")
+        // Top-left corner close to (560,120).
+        assertTrue(kotlin.math.abs(quad!!.x[0] - 560) < 40 && kotlin.math.abs(quad.y[0] - 120) < 40, "top-left corner")
+
+        val input = DesktopConverters.describe(photo)
+        val pdf = DesktopConverters.run(Action.SCAN_PDF, listOf(input, input), null) { _, _ -> }
+        assertTrue(pdf.errors.isEmpty(), pdf.errors.joinToString())
+        assertEquals(2, pages(pdf.results.single()))
+        val jpg = DesktopConverters.run(Action.SCAN_JPG, listOf(input), null) { _, _ -> }
+        assertTrue(jpg.errors.isEmpty(), jpg.errors.joinToString())
+        val scanned = javax.imageio.ImageIO.read(jpg.results.single())
+        // Straightened: taller than wide, table gone (corners are white paper).
+        assertTrue(scanned.height > scanned.width)
+        val corner = Color(scanned.getRGB(4, 4))
+        assertTrue(corner.red > 200 && corner.green > 200, "corner is paper, not table: $corner")
+        javax.imageio.ImageIO.write(scanned, "png", File("build/ocr-scan-result.png"))
+    }
+
     @Test
     fun ocrArabicAndLatin() {
         val latin = com.musacmyk.konverta.desktop.engine.DesktopOcr.Reader().read(picture("Konverta membaca tulisan", "SansSerif"))

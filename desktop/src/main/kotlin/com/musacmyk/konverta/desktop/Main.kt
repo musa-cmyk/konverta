@@ -425,6 +425,7 @@ private fun Hints(actions: List<Action>, working: Boolean, status: String, onCan
                 if (Action.PDF_DOCX in actions) add("PDF → DOCX/TXT: halaman hasil scan dibaca dengan OCR (Arab, Indonesia, Inggris). Hasil OCR perlu dicek ulang.")
                 if (Action.IMAGE_OCR_TXT in actions) add("Teks/DOCX (OCR): mengambil tulisan dari foto atau scan.")
                 if (Action.IMAGES_PDF in actions) add("PDF menggabungkan semua foto sesuai urutan pilih.")
+                if (Action.SCAN_PDF in actions) add("Scan: tepi kertas dicari otomatis, diluruskan, dan dibersihkan. Paling bagus jika kertas difoto di atas alas yang lebih gelap.")
                 if (Action.DOCX_PDF in actions) add("DOCX → PDF: hanya teksnya, tanpa gambar & format.")
             }
             notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), textAlign = TextAlign.Center) }

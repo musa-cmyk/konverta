@@ -8,6 +8,8 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,7 +67,7 @@ import com.musacmyk.konverta.model.Kind
 import com.musacmyk.konverta.model.ResultItem
 
 @Composable
-fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () -> Unit) {
+fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () -> Unit, onCamera: () -> Unit) {
     val state by vm.state.collectAsState()
     val ui by standar.state.collectAsState()
     var showBell by remember { mutableStateOf(false) }
@@ -113,7 +115,7 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
             item { Header(unread = ui.unread, onBell = { showBell = true }) }
 
             if (state.files.isEmpty()) {
-                item { PickCard(onPickFiles) }
+                item { PickCard(onPickFiles, onCamera) }
             } else {
                 item {
                     FilesCard(
@@ -121,6 +123,7 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
                         enabled = !state.working,
                         onChange = onPickFiles,
                         onClear = vm::clearInputs,
+                        onCamera = onCamera,
                     )
                 }
                 if (state.trimmable && state.actions.isNotEmpty()) {
@@ -209,7 +212,7 @@ private fun Header(unread: Int, onBell: () -> Unit) {
 }
 
 @Composable
-private fun PickCard(onPickFiles: () -> Unit) {
+private fun PickCard(onPickFiles: () -> Unit, onCamera: () -> Unit) {
     Card(
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -221,11 +224,14 @@ private fun PickCard(onPickFiles: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Mau ubah file apa?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Button(onClick = onPickFiles) { Text("Pilih file") }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onPickFiles) { Text("Pilih file") }
+                FilledTonalButton(onClick = onCamera) { Text("📷 Kamera") }
+            }
             Text(
                 "Atau dari Galeri / File Manager: tekan Bagikan → Konverta.\n" +
                     "Video & audio → MP3, M4A, MP4, kompres, WhatsApp, GIF, potong\n" +
-                    "Foto → JPG, PNG, WEBP, HEIC, PDF\n" +
+                    "Foto → JPG, PNG, WEBP, HEIC, PDF, scan dokumen\n" +
                     "PDF → DOCX, TXT, gambar · gabung, pisah, kompres PDF\n" +
                     "TXT → PDF/DOCX · DOCX → PDF/TXT",
                 style = MaterialTheme.typography.bodySmall,
@@ -237,7 +243,7 @@ private fun PickCard(onPickFiles: () -> Unit) {
 }
 
 @Composable
-private fun FilesCard(files: List<InputFile>, enabled: Boolean, onChange: () -> Unit, onClear: () -> Unit) {
+private fun FilesCard(files: List<InputFile>, enabled: Boolean, onChange: () -> Unit, onClear: () -> Unit, onCamera: () -> Unit) {
     val context = LocalContext.current
     Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -252,8 +258,13 @@ private fun FilesCard(files: List<InputFile>, enabled: Boolean, onChange: () -> 
                 }
             }
             if (files.size > 4) Text("dan ${files.size - 4} file lainnya", style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 FilledTonalButton(onClick = onChange, enabled = enabled) { Text("Ganti file") }
+                if (files.all { it.kind == Kind.IMAGE }) {
+                    // Next page of a multi-page scan.
+                    TextButton(onClick = onCamera, enabled = enabled) { Text("📷 Tambah foto") }
+                }
                 TextButton(onClick = onClear, enabled = enabled) { Text("Kosongkan") }
             }
         }
@@ -275,6 +286,7 @@ private fun Hints(actions: List<Action>, working: Boolean, status: String, onCan
                 if (Action.PDF_COMPRESS in actions) add("Kompres PDF mengecilkan gambar di dalamnya; PDF yang isinya hanya teks tidak banyak berubah.")
                 if (Action.PDF_MERGE in actions) add("Gabung PDF mengikuti urutan file yang dipilih.")
                 if (Action.IMAGES_PDF in actions) add("PDF menggabungkan semua foto sesuai urutan pilih.")
+                if (Action.SCAN_PDF in actions) add("Scan: tepi kertas dicari otomatis, diluruskan, dan dibersihkan. Paling bagus jika kertas difoto di atas alas yang lebih gelap.")
                 if (Action.DOCX_PDF in actions) add("DOCX: hanya teksnya, tanpa gambar & format.")
             }
             notes.forEach {

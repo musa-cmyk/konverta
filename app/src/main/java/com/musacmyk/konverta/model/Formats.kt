@@ -44,6 +44,9 @@ enum class Action(
     HEIC("HEIC", "", setOf(Kind.IMAGE)),
     SHRINK("Kecilkan", "1920 px", setOf(Kind.IMAGE)),
     IMAGES_PDF("PDF", "gabung", setOf(Kind.IMAGE), combines = true),
+    SCAN_PDF("Scan", "PDF H/P", setOf(Kind.IMAGE), combines = true),
+    SCAN_COLOR("Scan", "PDF warna", setOf(Kind.IMAGE), combines = true),
+    SCAN_JPG("Scan", "JPG", setOf(Kind.IMAGE)),
     IMAGE_OCR_TXT("Teks", "OCR", setOf(Kind.IMAGE)),
     IMAGE_OCR_DOCX("DOCX", "OCR", setOf(Kind.IMAGE)),
 

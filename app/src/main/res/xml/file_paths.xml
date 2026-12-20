@@ -2,4 +2,6 @@
 <paths>
     <external-path name="downloads" path="." />
     <external-files-path name="app_downloads" path="." />
+    <!-- Photos taken with the camera button (deleted after a day). -->
+    <cache-path name="camera" path="camera/" />
 </paths>
