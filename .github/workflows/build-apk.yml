@@ -26,7 +26,21 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
+      - name: Release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KONVERTA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/konverta-release.p12"
+            echo "KONVERTA_KEYSTORE=$RUNNER_TEMP/konverta-release.p12" >> "$GITHUB_ENV"
+            echo "Signing with the fixed Konverta key."
+          else
+            echo "::warning::Secret KONVERTA_KEYSTORE_BASE64 belum diisi: APK ditandatangani kunci debug acak dan tidak bisa meng-update versi sebelumnya."
+          fi
+
       - name: Build
+        env:
+          KONVERTA_KEYSTORE_PASSWORD: ${{ secrets.KONVERTA_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
@@ -36,6 +50,18 @@ jobs:
             -PappVersion="$APP_VERSION" -PappVersionCode="${{ github.run_number }}"
           echo "== Libraries inside the APK (licence check) =="
           ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath -PndkVersion="$NDK_VERSION" | grep -oE '[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+:[^ ]+' | sort -u
+
+      - name: Check the APK is signed with the fixed key
+        if: github.ref == 'refs/heads/main'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KONVERTA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Rilis dihentikan: secret KONVERTA_KEYSTORE_BASE64 belum diisi, APK-nya tidak akan bisa meng-update aplikasi yang terpasang."
+            exit 1
+          fi
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -i "SHA-256"
 
       - name: Rename APK
         run: |

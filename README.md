@@ -50,6 +50,10 @@ atau jalankan langsung dengan `gradlew :desktop:run` (memakai FFmpeg dari PATH).
 
 Buka **[Releases → Latest](https://github.com/musa-cmyk/konverta/releases/latest)** dari HP, unduh file `.apk`, lalu pasang. Setelah terpasang, versi baru diberitahukan lewat ikon lonceng di aplikasi.
 
+Versi baru bisa langsung dipasang di atas versi lama (tanpa uninstall), karena setiap rilis ditandatangani dengan kunci yang sama. Pengecualian: versi 1.1.23 ke bawah masih memakai kunci acak, jadi pindah dari versi itu perlu uninstall sekali.
+
+> Untuk fork/build sendiri: isi secret `KONVERTA_KEYSTORE_BASE64` (file .p12 dalam base64) dan `KONVERTA_KEYSTORE_PASSWORD` di Settings → Secrets → Actions. Tanpa itu, APK memakai kunci debug dan hanya bisa dipasang baru.
+
 ### Lewat GitHub (build sendiri, tanpa install apa pun di komputer)
 
 1. Buat repository baru di GitHub, lalu unggah seluruh isi folder ini (termasuk folder `.github`).

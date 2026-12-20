@@ -30,11 +30,26 @@ android {
         }
     }
 
+    // One fixed key for every release, so a new APK installs over the old one (Android refuses an update
+    // signed with a different key). CI reads it from the repository secrets; without them (a fork, a local
+    // build) the APK falls back to the debug key and only installs fresh.
+    val releaseKey = System.getenv("KONVERTA_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = releaseKey
+                storeType = "PKCS12"
+                storePassword = System.getenv("KONVERTA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KONVERTA_KEY_ALIAS") ?: "konverta"
+                keyPassword = System.getenv("KONVERTA_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the APK installs straight away. Use your own key for the Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
