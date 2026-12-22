@@ -184,7 +184,7 @@ object Converters {
             Action.SCAN_JPG -> {
                 val bmp = withContext(Dispatchers.Default) {
                     val src = ImageConvert.decode(context, file.uri, 3200)
-                    try { ImageConvert.scan(src, DocScanner.Mode.COLOR) } finally { src.recycle() }
+                    try { ImageConvert.scan(context, src, DocScanner.Mode.COLOR) } finally { src.recycle() }
                 }
                 onProgress(0.8f)
                 try {

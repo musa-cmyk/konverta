@@ -119,11 +119,15 @@ object ImageConvert {
     }
 
     /** All pictures, in the order chosen, into one A4 PDF: one picture per page, fitted with a small margin. */
-    /** Photo of a page → straightened, cleaned "scan" (see DocScanner). */
-    fun scan(src: Bitmap, mode: DocScanner.Mode): Bitmap {
+    /** Photo of a page → straightened, cleaned, upright "scan" (see DocScanner). */
+    fun scan(context: Context, src: Bitmap, mode: DocScanner.Mode): Bitmap {
         val px = IntArray(src.width * src.height)
         src.getPixels(px, 0, src.width, 0, 0, src.width, src.height)
-        val r = DocScanner.scan(DocScanner.Picture(src.width, src.height, px), mode)
+        val readability = { p: DocScanner.Picture ->
+            val b = Bitmap.createBitmap(p.argb, p.width, p.height, Bitmap.Config.ARGB_8888)
+            try { Ocr.readability(context, b) } finally { b.recycle() }
+        }
+        val r = DocScanner.scan(DocScanner.Picture(src.width, src.height, px), mode, readability = readability)
         return Bitmap.createBitmap(r.argb, r.width, r.height, Bitmap.Config.ARGB_8888)
     }
 
@@ -141,7 +145,7 @@ object ImageConvert {
             uris.forEachIndexed { i, uri ->
                 ensureActive()
                 val src = decode(context, uri, maxSide = 3200)
-                val bmp = try { scan(src, mode) } finally { src.recycle() }
+                val bmp = try { scan(context, src, mode) } finally { src.recycle() }
                 val pageW = if (bmp.width > bmp.height) 842 else 595
                 val pageH = max(1, (pageW.toFloat() * bmp.height / bmp.width).roundToInt())
                 val page = doc.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, i + 1).create())

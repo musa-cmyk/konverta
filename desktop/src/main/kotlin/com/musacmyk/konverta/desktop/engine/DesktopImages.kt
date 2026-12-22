@@ -103,7 +103,11 @@ object DesktopImages {
     fun scan(img: BufferedImage, mode: DocScanner.Mode): BufferedImage {
         val src = DesktopPdf.flatten(img, 3200)
         val p = DocScanner.Picture(src.width, src.height, src.getRGB(0, 0, src.width, src.height, null, 0, src.width))
-        val r = DocScanner.scan(p, mode)
+        val readability = { q: DocScanner.Picture ->
+            val b = BufferedImage(q.width, q.height, BufferedImage.TYPE_INT_RGB).also { it.setRGB(0, 0, q.width, q.height, q.argb, 0, q.width) }
+            DesktopOcr.readability(b)
+        }
+        val r = DocScanner.scan(p, mode, readability = readability)
         val type = if (mode == DocScanner.Mode.COLOR) BufferedImage.TYPE_INT_RGB else BufferedImage.TYPE_BYTE_GRAY
         return BufferedImage(r.width, r.height, type).also { it.setRGB(0, 0, r.width, r.height, r.argb, 0, r.width) }
     }

@@ -5,6 +5,7 @@ import com.musacmyk.konverta.desktop.engine.Action
 import com.musacmyk.konverta.desktop.engine.Clip
 import com.musacmyk.konverta.desktop.engine.DesktopConverters
 import com.musacmyk.konverta.desktop.engine.DesktopImages
+import com.musacmyk.konverta.desktop.engine.DesktopOcr
 import com.musacmyk.konverta.desktop.engine.DesktopPdf
 import com.musacmyk.konverta.desktop.engine.DesktopText
 import com.musacmyk.konverta.desktop.engine.Ffmpeg
@@ -160,6 +161,19 @@ class EngineTest {
         val corner = Color(scanned.getRGB(4, 4))
         assertTrue(corner.red > 200 && corner.green > 200, "corner is paper, not table: $corner")
         javax.imageio.ImageIO.write(scanned, "png", File("build/ocr-scan-result.png"))
+
+        // The same page photographed sideways comes out upright (lines run left to right again).
+        val sideways = File(dir, "foto miring.jpg")
+        val turned = BufferedImage(1400, 1800, BufferedImage.TYPE_INT_RGB)
+        turned.createGraphics().apply {
+            translate(1400.0, 0.0); rotate(Math.PI / 2); drawImage(photoOfPage(), 0, 0, null); dispose()
+        }
+        DesktopImages.writeJpg(turned, sideways, 92)
+        val up = DesktopImages.scan(DesktopImages.read(sideways, dir), com.musacmyk.konverta.convert.DocScanner.Mode.BW)
+        javax.imageio.ImageIO.write(up, "png", File("build/ocr-scan-upright.png"))
+        assertTrue(up.height > up.width, "sideways page turned upright: ${up.width}x${up.height}")
+        val text = DesktopOcr.Reader().read(up)
+        assertTrue(text.contains("dokumen"), "upright text reads: $text")
     }
 
     @Test

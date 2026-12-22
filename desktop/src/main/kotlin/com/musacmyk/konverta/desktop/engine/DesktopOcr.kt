@@ -42,6 +42,9 @@ object DesktopOcr {
         return words.map { it.confidence }.average().toInt()
     }
 
+    /** How readable Latin text in [img] is (Tesseract confidence 0–100); used to turn scans upright. 0 on any error. */
+    fun readability(img: BufferedImage): Int = runCatching { confidence(engine(OcrText.LATIN), img) }.getOrDefault(0)
+
     class Reader {
         private var engine: Tesseract? = null
 
