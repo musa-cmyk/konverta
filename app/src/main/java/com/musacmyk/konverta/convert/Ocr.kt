@@ -55,6 +55,11 @@ object Ocr {
         override fun close() = api.recycle()
     }
 
+    /** How readable Latin text in [bmp] is (Tesseract confidence 0–100); used to turn scans upright. 0 on any error. */
+    fun readability(context: Context, bmp: Bitmap): Int = runCatching {
+        Engine(dataDir(context), OcrText.LATIN).use { it.read(bmp).second }
+    }.getOrDefault(0)
+
     class Reader(private val context: Context) : Closeable {
         private var engine: Engine? = null
 

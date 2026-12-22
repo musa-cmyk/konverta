@@ -28,11 +28,145 @@ object DocScanner {
 
     class Picture(val width: Int, val height: Int, val argb: IntArray)
 
-    /** The whole pipeline: detect, straighten, enhance. Falls back to the full picture when no page is found. */
-    fun scan(src: Picture, mode: Mode, maxSide: Int = 2480): Picture {
+    /**
+     * The whole pipeline: detect, straighten, enhance, clean the borders, turn text upright.
+     * Falls back to the full picture when no page is found.
+     * [readability] (optional, e.g. OCR confidence 0–100) picks between turning left or right when the text runs
+     * vertically; without it the page is turned counter-clockwise, the usual case for a phone held sideways.
+     */
+    fun scan(src: Picture, mode: Mode, maxSide: Int = 2480, readability: ((Picture) -> Int)? = null): Picture {
         val quad = findPage(src) ?: full(src)
         val flat = warp(src, quad, maxSide)
-        return enhance(flat, mode)
+        val clean = cleanBorders(enhance(flat, mode))
+        return upright(clean, readability)
+    }
+
+    // ------------------------------------------------------------------------------------------ orientation
+
+    /** Turns the page a quarter when its lines of text run top-to-bottom. */
+    fun upright(p: Picture, readability: ((Picture) -> Int)? = null): Picture {
+        if (!textRunsVertically(p)) return p
+        val ccw = rotate(p, clockwise = false)
+        if (readability == null) return ccw
+        val cw = rotate(p, clockwise = true)
+        val small = { q: Picture -> shrink(q, 1400) }
+        val a = runCatching { readability(small(ccw)) }.getOrDefault(0)
+        val b = runCatching { readability(small(cw)) }.getOrDefault(0)
+        return if (b > a + 5) cw else ccw
+    }
+
+    /**
+     * Lines of text give the row profile (ink per row) a strong rhythm of ink and gaps; when that rhythm is much
+     * stronger across the columns, the text is sideways.
+     */
+    fun textRunsVertically(p: Picture): Boolean {
+        val q = shrink(p, 900)
+        val w = q.width; val h = q.height
+        val rows = DoubleArray(h); val cols = DoubleArray(w)
+        var ink = 0
+        for (y in 0 until h) for (x in 0 until w) {
+            if (luma(q.argb[y * w + x]) < 128) { rows[y]++; cols[x]++; ink++ }
+        }
+        if (ink < w * h * 0.002) return false
+        fun rhythm(v: DoubleArray): Double {
+            // Variation between neighbouring lines (smoothed a little), relative to the average.
+            val sm = DoubleArray(v.size) { i -> (v[max(0, i - 1)] + v[i] + v[min(v.size - 1, i + 1)]) / 3 }
+            val mean = sm.average()
+            if (mean <= 0) return 0.0
+            var d = 0.0
+            for (i in sm.indices) d += (sm[i] - mean) * (sm[i] - mean)
+            return d / sm.size / (mean * mean)
+        }
+        // Between lines of text there are empty rows; a column is seldom empty because every line crosses it.
+        fun gaps(v: DoubleArray): Double {
+            val first = v.indexOfFirst { it > 0 }; val last = v.indexOfLast { it > 0 }
+            if (first < 0 || last <= first) return 0.0
+            val peak = v.max()
+            var empty = 0
+            for (i in first..last) if (v[i] <= peak * 0.03) empty++
+            return empty.toDouble() / (last - first + 1)
+        }
+        val r = rhythm(rows); val c = rhythm(cols)
+        val gr = gaps(rows); val gc = gaps(cols)
+        // Both signs must agree, so normal pages are never turned by mistake.
+        return c > r * 1.5 && gc > gr + 0.10
+    }
+
+    fun rotate(p: Picture, clockwise: Boolean): Picture {
+        val w = p.width; val h = p.height
+        val out = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            val (nx, ny) = if (clockwise) (h - 1 - y) to x else y to (w - 1 - x)
+            out[ny * h + nx] = p.argb[y * w + x]
+        }
+        return Picture(h, w, out)
+    }
+
+    private fun shrink(p: Picture, maxSide: Int): Picture {
+        val f = maxSide.toDouble() / max(p.width, p.height)
+        if (f >= 1) return p
+        val w = max(1, (p.width * f).roundToInt()); val h = max(1, (p.height * f).roundToInt())
+        return Picture(w, h, IntArray(w * h) { i ->
+            p.argb[min(p.height - 1, ((i / w) / f).toInt()) * p.width + min(p.width - 1, ((i % w) / f).toInt())]
+        })
+    }
+
+    // ------------------------------------------------------------------------------------------ borders
+
+    /**
+     * Removes dark marks that touch the edge of the picture and stay near it: a corner of the table, the edge of
+     * another sheet, a finger. Text in the page itself does not touch the edge, so it is kept.
+     */
+    fun cleanBorders(p: Picture): Picture {
+        val k = max(1, max(p.width, p.height) / 1000)
+        val w = (p.width + k - 1) / k; val h = (p.height + k - 1) / k
+        val dark = BooleanArray(w * h)
+        for (y in 0 until p.height) for (x in 0 until p.width) {
+            if (luma(p.argb[y * p.width + x]) < 170) dark[(y / k) * w + x / k] = true
+        }
+        val band = 0.12
+        val remove = BooleanArray(w * h)
+        val seen = BooleanArray(w * h)
+        val stack = IntArray(w * h)
+        val members = IntArray(w * h)
+        for (start in 0 until w * h) {
+            if (!dark[start] || seen[start]) continue
+            var sp = 0; var n = 0
+            stack[sp++] = start; seen[start] = true
+            var x0 = w; var y0 = h; var x1 = -1; var y1 = -1
+            var touches = false
+            while (sp > 0) {
+                val i = stack[--sp]
+                members[n++] = i
+                val x = i % w; val y = i / w
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) touches = true
+                x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
+                for (j in intArrayOf(i - 1, i + 1, i - w, i + w)) {
+                    if (j < 0 || j >= w * h) continue
+                    if ((j == i - 1 && x == 0) || (j == i + 1 && x == w - 1)) continue
+                    if (dark[j] && !seen[j]) { seen[j] = true; stack[sp++] = j }
+                }
+            }
+            val bw = x1 - x0 + 1; val bh = y1 - y0 + 1
+            val drop = if (touches) {
+                // Stays within the outer band on the side(s) it touches, or is a thin line along an edge.
+                x1 < w * band || x0 > w * (1 - band) || y1 < h * band || y0 > h * (1 - band) ||
+                    bw <= max(3, w / 60) || bh <= max(3, h / 60)
+            } else {
+                // The edge of another sheet: a long thin line in the margin, running along the page edge.
+                val vertical = bw <= max(3, w / 80) && bh > h * 0.15 && (x1 < w * 0.08 || x0 > w * 0.92)
+                val horizontal = bh <= max(3, h / 80) && bw > w * 0.15 && (y1 < h * 0.08 || y0 > h * 0.92)
+                // Dust and specks right at the edge.
+                val speck = n <= 40 && (x1 < w * 0.04 || x0 > w * 0.96 || y1 < h * 0.04 || y0 > h * 0.96)
+                vertical || horizontal || speck
+            }
+            if (drop) for (m in 0 until n) remove[members[m]] = true
+        }
+        val out = p.argb.copyOf()
+        for (y in 0 until p.height) for (x in 0 until p.width) {
+            if (remove[(y / k) * w + x / k]) out[y * p.width + x] = -1
+        }
+        return Picture(p.width, p.height, out)
     }
 
     fun full(p: Picture) = Quad(
@@ -249,10 +383,13 @@ object DocScanner {
                     val c = p.argb[i]
                     fun fix(v: Int): Int {
                         val norm = v * 255.0 / b // 255 = paper
-                        // Stretch so paper is pure white and ink gets darker.
-                        val s = (norm - 60.0) * 255.0 / (235.0 - 60.0)
-                        return s.roundToInt().coerceIn(0, 255)
+                        // Paper (and light shadows on it) to pure white; ink darker with a gentle curve.
+                        if (norm >= 218) return 255
+                        val t = ((norm - 70.0) / (218.0 - 70.0)).coerceIn(0.0, 1.0)
+                        return (255 * t * t).roundToInt().coerceIn(0, 255)
                     }
+                    // Light, faintly tinted areas (paper, shadows, stains) become plain white.
+                    if (gray[i] * 255.0 / b >= 196) { out[i] = -1; continue }
                     out[i] = if (mode == Mode.GRAY) {
                         val g = fix(gray[i]); (0xFF shl 24) or (g shl 16) or (g shl 8) or g
                     } else {
