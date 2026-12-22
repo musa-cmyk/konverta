@@ -88,8 +88,9 @@ object DocScanner {
         }
         val r = rhythm(rows); val c = rhythm(cols)
         val gr = gaps(rows); val gc = gaps(cols)
-        // Both signs must agree, so normal pages are never turned by mistake.
-        return c > r * 1.5 && gc > gr + 0.10
+        // Empty columns between lines must clearly outnumber empty rows, and either the rhythm agrees or there
+        // are no empty rows at all (lines of different length make the rhythm unreliable).
+        return gc > gr + 0.10 && (c > r * 1.5 || gr < 0.03)
     }
 
     fun rotate(p: Picture, clockwise: Boolean): Picture {
