@@ -5,6 +5,7 @@ import com.musacmyk.konverta.desktop.engine.Action
 import com.musacmyk.konverta.desktop.engine.Clip
 import com.musacmyk.konverta.desktop.engine.DesktopConverters
 import com.musacmyk.konverta.desktop.engine.DesktopImages
+import com.musacmyk.konverta.desktop.engine.DesktopOcr
 import com.musacmyk.konverta.desktop.engine.DesktopPdf
 import com.musacmyk.konverta.desktop.engine.DesktopText
 import com.musacmyk.konverta.desktop.engine.Ffmpeg
