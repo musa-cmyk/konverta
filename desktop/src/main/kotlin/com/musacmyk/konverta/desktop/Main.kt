@@ -55,6 +55,7 @@ import com.musacmyk.konverta.desktop.standar.PrefsStore
 import com.musacmyk.konverta.scan.ScanEditor
 import com.musacmyk.konverta.scan.ScanModel
 import com.musacmyk.konverta.scan.ScanOutput
+import com.musacmyk.konverta.splash.WithSplash
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.util.prefs.Preferences
 import com.musacmyk.konverta.desktop.engine.InputFile
@@ -281,11 +282,13 @@ fun main() = application {
                 dialog.isVisible = true
                 return dialog.files?.toList().orEmpty()
             }
-            val scan = model.scan
-            if (scan != null) {
-                ScanEditor(scan, onSave = model::saveScan, onClose = model::closeScan, onAddPhoto = { model.addScanPages(choose()) })
-            } else {
-                App(model, standar) { model.setInputs(choose()) }
+            WithSplash(play = true) { opening ->
+                val scan = model.scan
+                if (scan != null) {
+                    ScanEditor(scan, onSave = model::saveScan, onClose = model::closeScan, onAddPhoto = { model.addScanPages(choose()) })
+                } else {
+                    App(model, standar, popups = !opening) { model.setInputs(choose()) }
+                }
             }
         }
     }
@@ -298,7 +301,7 @@ private fun expand(files: List<File>): List<File> =
 // ---------------------------------------------------------------------------------------------- screen
 
 @Composable
-fun App(model: AppModel, standar: StandarModel, onPick: () -> Unit) {
+fun App(model: AppModel, standar: StandarModel, popups: Boolean = true, onPick: () -> Unit) {
     val state by model.state.collectAsState()
     val ui by standar.state.collectAsState()
     when (standar.panel) {
@@ -312,7 +315,7 @@ fun App(model: AppModel, standar: StandarModel, onPick: () -> Unit) {
         )
         null -> {}
     }
-    ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
+    if (popups) ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
     if (ui.askDonation && standar.panel != Panel.DONATE) {
         DonationAskDialog(
             onSupport = { standar.donateSupported(); standar.panel = Panel.DONATE },

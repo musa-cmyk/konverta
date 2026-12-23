@@ -1,5 +1,10 @@
 package com.musacmyk.konverta.desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import com.musacmyk.konverta.convert.DocScanner
 import com.musacmyk.konverta.convert.DocxText
@@ -194,6 +199,33 @@ class EngineTest {
         assertTrue(up.height > up.width, "sideways page turned upright: ${up.width}x${up.height}")
         val text = DesktopOcr.Reader().read(up)
         assertTrue(text.contains("dokumen"), "upright text reads: $text")
+    }
+
+    /** Films the opening over a stand-in screen; at the end the screen underneath must be fully visible. */
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    @Test
+    fun splashDraws() {
+        val under = androidx.compose.ui.graphics.Color(0xFFFFB347)
+        val out = File("build/splash").apply { deleteRecursively(); mkdirs() }
+        var ms by mutableStateOf(0f)
+        val scene = androidx.compose.ui.ImageComposeScene(412, 860) {
+            com.musacmyk.konverta.desktop.ui.KonvertaTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(under)) {
+                    com.musacmyk.konverta.splash.SplashFrame(ms)
+                }
+            }
+        }
+        val frames = (com.musacmyk.konverta.splash.SPLASH_MS / 1000 * 30).toInt()
+        for (i in 0..frames) {
+            ms = com.musacmyk.konverta.splash.SPLASH_MS * i / frames
+            val png = scene.render(i * 33_000_000L).encodeToData()!!.bytes
+            File(out, "f%03d.png".format(i)).writeBytes(png)
+            if (i == 0 || i == frames) {
+                val centre = Color(javax.imageio.ImageIO.read(png.inputStream()).getRGB(20, 20))
+                assertEquals(i == frames, centre.red > 240 && centre.blue < 120, "covered at the start, open at the end: $centre")
+            }
+        }
+        scene.close()
     }
 
     /** Draws the "Atur scan" screen without a window: the result view, then the corner view. */
