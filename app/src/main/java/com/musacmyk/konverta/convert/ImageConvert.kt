@@ -17,6 +17,7 @@ import androidx.heifwriter.HeifWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -118,48 +119,36 @@ object ImageConvert {
         }
     }
 
-    /** All pictures, in the order chosen, into one A4 PDF: one picture per page, fitted with a small margin. */
-    /** Photo of a page → straightened, cleaned, upright "scan" (see DocScanner). */
-    fun scan(context: Context, src: Bitmap, mode: DocScanner.Mode): Bitmap {
-        val px = IntArray(src.width * src.height)
-        src.getPixels(px, 0, src.width, 0, 0, src.width, src.height)
-        val readability = { p: DocScanner.Picture ->
-            val b = Bitmap.createBitmap(p.argb, p.width, p.height, Bitmap.Config.ARGB_8888)
-            try { Ocr.readability(context, b) } finally { b.recycle() }
-        }
-        val r = DocScanner.scan(DocScanner.Picture(src.width, src.height, px), mode, readability = readability)
-        return Bitmap.createBitmap(r.argb, r.width, r.height, Bitmap.Config.ARGB_8888)
-    }
-
-    /** One scanned page per photo, each page sized to its sheet (A4 width), no margins. */
-    suspend fun scanToPdf(
-        context: Context,
-        uris: List<Uri>,
-        out: OutputStream,
-        mode: DocScanner.Mode,
-        onProgress: (Float) -> Unit,
-    ) = withContext(Dispatchers.Default) {
-        val doc = PdfDocument()
+    /** A photo as plain pixels for the scanner. */
+    suspend fun picture(context: Context, uri: Uri, maxSide: Int): DocScanner.Picture = withContext(Dispatchers.IO) {
+        val b = decode(context, uri, maxSide)
         try {
-            val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-            uris.forEachIndexed { i, uri ->
-                ensureActive()
-                val src = decode(context, uri, maxSide = 3200)
-                val bmp = try { scan(context, src, mode) } finally { src.recycle() }
-                val pageW = if (bmp.width > bmp.height) 842 else 595
-                val pageH = max(1, (pageW.toFloat() * bmp.height / bmp.width).roundToInt())
-                val page = doc.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, i + 1).create())
-                page.canvas.drawBitmap(bmp, null, RectF(0f, 0f, pageW.toFloat(), pageH.toFloat()), paint)
-                doc.finishPage(page)
-                bmp.recycle()
-                onProgress((i + 1f) / uris.size)
-            }
-            doc.writeTo(out)
+            val px = IntArray(b.width * b.height)
+            b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+            DocScanner.Picture(b.width, b.height, px)
         } finally {
-            doc.close()
+            b.recycle()
         }
     }
 
+    fun bitmap(p: DocScanner.Picture): Bitmap = Bitmap.createBitmap(p.argb, p.width, p.height, Bitmap.Config.ARGB_8888)
+
+    fun jpegBytes(p: DocScanner.Picture, quality: Int): ByteArray {
+        val b = bitmap(p)
+        try {
+            return ByteArrayOutputStream().also { writeJpg(b, it, quality) }.toByteArray()
+        } finally {
+            b.recycle()
+        }
+    }
+
+    /** OCR confidence of a page, used to choose between turning it left or right. */
+    fun readability(context: Context, p: DocScanner.Picture): Int {
+        val b = bitmap(p)
+        return try { Ocr.readability(context, b) } finally { b.recycle() }
+    }
+
+    /** All pictures, in the order chosen, into one A4 PDF: one picture per page, fitted with a small margin. */
     suspend fun imagesToPdf(
         context: Context,
         uris: List<Uri>,

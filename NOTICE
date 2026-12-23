@@ -68,6 +68,10 @@ Windows (MSI / portable ZIP)
 - Skiko (Compose graphics) — Apache-2.0.
 - Java runtime (OpenJDK, bundled by jpackage) — GPL-2.0 with Classpath Exception.
 
+Android & Windows
+- "glyphless" font used for the hidden text layer of scanned PDFs
+  (core/src/main/resources/scan/glyphless.ttf) — from Tesseract OCR, Apache-2.0.
+
 Inspirasi / Inspiration
 - Konsep dan desain donat terinspirasi Filee © Myeonggu Kim (KnifeLemon), MIT.
   https://github.com/KnifeLemon/Filee — Konverta bukan aplikasi resmi Filee.

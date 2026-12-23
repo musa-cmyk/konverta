@@ -12,6 +12,9 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+// The "Atur scan" screen is shared with the Android app.
+kotlin.sourceSets["main"].kotlin.srcDir(rootProject.file("scanui/src"))
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -64,8 +67,6 @@ compose.desktop {
             copyright = "© 2026 musa-cmyk · Ruang Digital. GPL-3.0-or-later."
             packageVersion = providers.gradleProperty("appVersion").getOrElse("1.1.0")
             description = "Konversi file di komputer: video, audio, foto, PDF, dokumen"
-            vendor = "musa-cmyk"
-            copyright = "MIT. FFmpeg: GPL. Apache PDFBox: Apache 2.0."
             // resources/windows/ffmpeg.exe is put there by CI before packaging.
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             includeAllModules = true

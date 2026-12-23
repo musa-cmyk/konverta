@@ -1,6 +1,12 @@
 package com.musacmyk.konverta.desktop
 
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.musacmyk.konverta.convert.DocScanner
 import com.musacmyk.konverta.convert.DocxText
+import com.musacmyk.konverta.convert.PagePlan
+import com.musacmyk.konverta.convert.Paper
+import com.musacmyk.konverta.convert.ScanOptions
+import com.musacmyk.konverta.convert.ScanQuality
 import com.musacmyk.konverta.desktop.engine.Action
 import com.musacmyk.konverta.desktop.engine.Clip
 import com.musacmyk.konverta.desktop.engine.DesktopConverters
@@ -150,10 +156,24 @@ class EngineTest {
         assertTrue(kotlin.math.abs(quad!!.x[0] - 560) < 40 && kotlin.math.abs(quad.y[0] - 120) < 40, "top-left corner")
 
         val input = DesktopConverters.describe(photo)
-        val pdf = DesktopConverters.run(Action.SCAN_PDF, listOf(input, input), null) { _, _ -> }
+        val auto = PagePlan()
+        val bw = ScanOptions(DocScanner.Mode.BW, Paper.F4, ScanQuality.HIGH, searchable = true)
+        val pdf = DesktopConverters.scan(listOf(input, input), listOf(auto, auto.copy(turns = 1)), bw, true) { _, _ -> }
         assertTrue(pdf.errors.isEmpty(), pdf.errors.joinToString())
-        assertEquals(2, pages(pdf.results.single()))
-        val jpg = DesktopConverters.run(Action.SCAN_JPG, listOf(input), null) { _, _ -> }
+        PDDocument.load(pdf.results.single()).use { doc ->
+            assertEquals(2, doc.numberOfPages)
+            // F4 / folio, turned with the picture.
+            assertEquals(609.45f, doc.getPage(0).mediaBox.width, 0.1f)
+            assertEquals(935.43f, doc.getPage(1).mediaBox.width, 0.1f)
+            val text = org.apache.pdfbox.text.PDFTextStripper().apply { endPage = 1 }.getText(doc)
+            assertTrue(text.contains("dokumen scan"), "searchable text: $text")
+            javax.imageio.ImageIO.write(org.apache.pdfbox.rendering.PDFRenderer(doc).renderImageWithDPI(0, 60f), "png", File("build/ocr-scan-pdf.png"))
+        }
+        println("Scan PDF F4 H/P, 2 halaman: ${pdf.results.single().length() / 1024} KB")
+        val plain = DesktopConverters.scan(listOf(input), listOf(auto), ScanOptions(DocScanner.Mode.COLOR, searchable = false), true) { _, _ -> }
+        PDDocument.load(plain.results.single()).use { assertTrue(org.apache.pdfbox.text.PDFTextStripper().getText(it).isBlank(), "no hidden text when off") }
+
+        val jpg = DesktopConverters.scan(listOf(input), listOf(auto), ScanOptions(DocScanner.Mode.COLOR), false) { _, _ -> }
         assertTrue(jpg.errors.isEmpty(), jpg.errors.joinToString())
         val scanned = javax.imageio.ImageIO.read(jpg.results.single())
         // Straightened: taller than wide, table gone (corners are white paper).
@@ -169,11 +189,47 @@ class EngineTest {
             translate(1400.0, 0.0); rotate(Math.PI / 2); drawImage(photoOfPage(), 0, 0, null); dispose()
         }
         DesktopImages.writeJpg(turned, sideways, 92)
-        val up = DesktopImages.scan(DesktopImages.read(sideways, dir), com.musacmyk.konverta.convert.DocScanner.Mode.BW)
+        val up = DesktopImages.image(DocScanner.scan(DesktopImages.picture(sideways, 3000), DocScanner.Mode.BW, readability = DesktopImages::readability))
         javax.imageio.ImageIO.write(up, "png", File("build/ocr-scan-upright.png"))
         assertTrue(up.height > up.width, "sideways page turned upright: ${up.width}x${up.height}")
         val text = DesktopOcr.Reader().read(up)
         assertTrue(text.contains("dokumen"), "upright text reads: $text")
+    }
+
+    /** Draws the "Atur scan" screen without a window: the result view, then the corner view. */
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    @Test
+    fun scanScreenDraws() {
+        val photo = File(dir, "layar.jpg")
+        DesktopImages.writeJpg(photoOfPage(), photo, 92)
+        // White on white: no paper edge to find, so the screen has to open on the corners.
+        val blank = File(dir, "polos.jpg")
+        DesktopImages.writeJpg(BufferedImage(900, 1200, BufferedImage.TYPE_INT_RGB).also { b ->
+            b.createGraphics().apply { color = Color.WHITE; fillRect(0, 0, 900, 1200); color = Color.BLACK; fillRect(200, 300, 400, 12); dispose() }
+        }, blank, 92)
+        val memory = HashMap<String, String?>()
+        val store = object : com.musacmyk.standar.KeyValueStore {
+            override fun getString(key: String) = memory[key]
+            override fun putString(key: String, value: String?) { memory[key] = value }
+        }
+        for ((name, first) in listOf("hasil" to photo, "sudut" to blank)) {
+            val model = com.musacmyk.konverta.scan.ScanModel(
+                listOf(first, photo), store,
+                load = { f: File, side -> DesktopImages.picture(f, side) },
+                readability = DesktopImages::readability,
+                toBitmap = { DesktopImages.image(it).toComposeImageBitmap() },
+            )
+            val scene = androidx.compose.ui.ImageComposeScene(560, 860) {
+                com.musacmyk.konverta.desktop.ui.KonvertaTheme { com.musacmyk.konverta.scan.ScanEditor(model, {}, {}, {}) }
+            }
+            var shot = scene.render(0)
+            for (i in 1..80) { Thread.sleep(50); shot = scene.render(i * 50_000_000L) }
+            File("build/ocr-ui-$name.png").writeBytes(shot.encodeToData()!!.bytes)
+            scene.close()
+            assertTrue(model.error == null, "${model.error}")
+            assertEquals(first == photo, model.page!!.found)
+            assertEquals(first == photo, model.result != null)
+        }
     }
 
     @Test

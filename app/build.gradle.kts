@@ -23,6 +23,9 @@ android {
         }
     }
 
+    // The "Atur scan" screen is shared with Konverta Desktop.
+    sourceSets["main"].java.srcDir(rootProject.file("scanui/src"))
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -99,6 +102,13 @@ dependencies {
 
     // OCR (scanned PDFs and photos): Tesseract, offline. Models in assets/tessdata.
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+
+    // Document camera with live page outline.
+    val camerax = "1.4.1"
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
+    implementation("androidx.camera:camera-view:$camerax")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 
     // Pictures: HEIC output and EXIF rotation on Android 8.
     implementation("androidx.heifwriter:heifwriter:1.0.0")

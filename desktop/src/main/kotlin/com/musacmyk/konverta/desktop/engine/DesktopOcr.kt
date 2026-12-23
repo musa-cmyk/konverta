@@ -1,6 +1,7 @@
 package com.musacmyk.konverta.desktop.engine
 
 import com.musacmyk.konverta.convert.OcrText
+import com.musacmyk.konverta.convert.OcrWord
 import net.sourceforge.tess4j.ITessAPI
 import net.sourceforge.tess4j.Tesseract
 import java.awt.image.BufferedImage
@@ -57,6 +58,15 @@ object DesktopOcr {
                 (if (pick == OcrText.ARABIC) ara else lat).also { engine = it }
             }
             return OcrText.clean(e.doOCR(img) ?: "")
+        }
+
+        /** Words with their places, for the hidden text layer of a scan. */
+        fun words(img: BufferedImage): List<OcrWord> {
+            if (engine == null) read(img)
+            return engine!!.getWords(img, ITessAPI.TessPageIteratorLevel.RIL_WORD).map {
+                val r = it.boundingBox
+                OcrWord(it.text.trim(), r.x, r.y, r.x + r.width, r.y + r.height, it.confidence.toInt())
+            }.filter { it.text.isNotEmpty() }
         }
     }
 }
