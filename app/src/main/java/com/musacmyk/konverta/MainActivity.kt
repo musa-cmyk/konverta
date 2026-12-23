@@ -14,6 +14,7 @@ import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.musacmyk.konverta.model.Kinds
+import com.musacmyk.konverta.splash.WithSplash
 import com.musacmyk.konverta.standar.StandarViewModel
 import com.musacmyk.konverta.ui.KonvertaApp
 import com.musacmyk.konverta.ui.KonvertaTheme
@@ -42,14 +43,18 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             KonvertaTheme {
-                KonvertaApp(
-                    vm = vm,
-                    standar = standar,
-                    onPickFiles = {
-                        pickFiles.launch(arrayOf("video/*", "audio/*", "image/*", "application/pdf", "text/*", Kinds.DOCX_MIME))
-                    },
-                    onCamera = vm::openCamera,
-                )
+                // Only when opened from its icon: someone sharing a file into Konverta wants to get on with it.
+                WithSplash(play = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN) { opening ->
+                    KonvertaApp(
+                        vm = vm,
+                        standar = standar,
+                        onPickFiles = {
+                            pickFiles.launch(arrayOf("video/*", "audio/*", "image/*", "application/pdf", "text/*", Kinds.DOCX_MIME))
+                        },
+                        onCamera = vm::openCamera,
+                        popups = !opening,
+                    )
+                }
             }
         }
     }

@@ -70,14 +70,14 @@ import com.musacmyk.konverta.model.Kind
 import com.musacmyk.konverta.model.ResultItem
 
 @Composable
-fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () -> Unit, onCamera: () -> Unit) {
+fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () -> Unit, onCamera: () -> Unit, popups: Boolean = true) {
     val state by vm.state.collectAsState()
     val ui by standar.state.collectAsState()
     var showBell by remember { mutableStateOf(false) }
     if (showBell) {
         NotificationsSheet(ui, onCheck = standar::checkNow, onClose = { showBell = false; standar.markAllRead() })
     }
-    ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
+    if (popups) ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
     var showDonate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     if (showDonate) DonateSheet(ui.donation, onClose = { showDonate = false })
