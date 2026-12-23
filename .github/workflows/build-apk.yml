@@ -127,6 +127,15 @@ jobs:
         shell: bash
         run: ./gradlew -q :desktop:dependencies --configuration runtimeClasspath | grep -oE '[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+:[^ ]+' | sort -u
 
+      - name: TMP screenshots to log
+        if: always()
+        shell: bash
+        run: |
+          for f in hasil sudut; do
+            ./desktop/resources/windows/ffmpeg.exe -v error -y -i desktop/build/ocr-ui-$f.png -q:v 5 $f.jpg
+            base64 -w 180 $f.jpg | sed "s/^/SHOT-$f:/"
+          done
+
       - name: Keep test pictures
         if: always()
         uses: actions/upload-artifact@v4

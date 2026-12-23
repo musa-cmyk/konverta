@@ -81,7 +81,7 @@ object ScanJob {
  * Decides when the camera takes a picture by itself: the page must be found and lie still for a moment, and after a
  * shot the view has to change (page turned or phone moved) before the next one.
  */
-class AutoShutter(private val stillMs: Long = 900, private val tolerance: Double = 0.02, private val minArea: Double = 0.2) {
+class AutoShutter(private val stillMs: Long = 900, private val tolerance: Double = 0.03, private val minArea: Double = 0.2) {
     private var anchor: Corners? = null
     private var since = 0L
     private var armed = true
