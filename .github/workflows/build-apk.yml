@@ -127,13 +127,6 @@ jobs:
         shell: bash
         run: ./gradlew -q :desktop:dependencies --configuration runtimeClasspath | grep -oE '[a-zA-Z0-9_.-]+:[a-zA-Z0-9_.-]+:[^ ]+' | sort -u
 
-      - name: TMP splash to log
-        if: always()
-        shell: bash
-        run: |
-          ./desktop/resources/windows/ffmpeg.exe -v error -y -framerate 30 -i desktop/build/splash/f%03d.png -c:v libx264 -crf 20 -pix_fmt yuv420p -movflags +faststart s.mp4
-          base64 -w 180 s.mp4 | sed "s/^/SHOT-splash:/"
-
       - name: Keep test pictures
         if: always()
         uses: actions/upload-artifact@v4
