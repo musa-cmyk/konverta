@@ -127,8 +127,8 @@ fun <T> ScanEditor(model: ScanModel<T>, onSave: (ScanOutput) -> Unit, onClose: (
                 }
             } else {
                 Column(
-                    Modifier.fillMaxWidth().heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth().heightIn(max = 366.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (model.pages.size > 1) PageBar(model)
                     ScrollRow {
@@ -147,11 +147,7 @@ fun <T> ScanEditor(model: ScanModel<T>, onSave: (ScanOutput) -> Unit, onClose: (
                     ChoiceRow("Kertas", Paper.entries, options.paper, { it.label }) { model.change(options.copy(paper = it)) }
                     ChoiceRow("Kualitas", ScanQuality.entries, options.quality, { it.label }) { model.change(options.copy(quality = it)) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Teks PDF bisa dicari & disalin", style = MaterialTheme.typography.bodyMedium)
-                            Text("Dibaca dengan OCR, jadi menyimpan sedikit lebih lama.", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
-                        }
+                        Text("Teks PDF bisa dicari (OCR, sedikit lebih lama)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         Switch(checked = options.searchable, onCheckedChange = { model.change(options.copy(searchable = it)) })
                     }
                 }
@@ -173,16 +169,14 @@ private fun ScrollRow(content: @Composable () -> Unit) {
 
 @Composable
 private fun <T> PageBar(model: ScanModel<T>) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val last = model.pages.size - 1
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = { model.index-- }, enabled = model.index > 0) { Text("‹") }
-        Text("Halaman ${model.index + 1} dari ${model.pages.size}", style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 10.dp).weight(1f))
-        OutlinedButton(onClick = { model.index++ }, enabled = model.index < model.pages.size - 1) { Text("›") }
-    }
-    ScrollRow {
-        TextButton(onClick = { model.shift(-1) }, enabled = model.index > 0) { Text("Geser ke depan") }
-        TextButton(onClick = { model.shift(1) }, enabled = model.index < model.pages.size - 1) { Text("Geser ke belakang") }
-        TextButton(onClick = model::removePage) { Text("Hapus halaman", color = MaterialTheme.colorScheme.error) }
+        Text("Hal. ${model.index + 1}/${model.pages.size}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 8.dp))
+        OutlinedButton(onClick = { model.index++ }, enabled = model.index < last) { Text("›") }
+        TextButton(onClick = { model.shift(-1) }, enabled = model.index > 0) { Text("Majukan") }
+        TextButton(onClick = { model.shift(1) }, enabled = model.index < last) { Text("Mundurkan") }
+        TextButton(onClick = model::removePage) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -194,7 +188,7 @@ private fun FilterTile(name: String, image: ImageBitmap?, selected: Boolean, mod
             shape = RoundedCornerShape(10.dp),
             border = BorderStroke(if (selected) 3.dp else 1.dp, if (selected) scheme.primary else scheme.outline.copy(alpha = 0.4f)),
             color = scheme.surfaceVariant,
-            modifier = Modifier.fillMaxWidth().height(76.dp),
+            modifier = Modifier.fillMaxWidth().height(62.dp),
         ) {
             if (image != null) Image(image, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
         }
