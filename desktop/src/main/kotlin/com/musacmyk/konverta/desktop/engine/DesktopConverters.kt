@@ -1,11 +1,15 @@
 package com.musacmyk.konverta.desktop.engine
 
 import com.musacmyk.konverta.convert.DocScanner
+import com.musacmyk.konverta.convert.PagePlan
+import com.musacmyk.konverta.convert.ScanJob
+import com.musacmyk.konverta.convert.ScanOptions
 import com.musacmyk.konverta.convert.DocxText
 import com.musacmyk.konverta.convert.DocxWriter
 import com.musacmyk.konverta.convert.OcrText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -44,9 +48,8 @@ enum class Action(
     WEBP("WEBP", "", setOf(Kind.IMAGE)),
     SHRINK("Kecilkan", "1920 px", setOf(Kind.IMAGE)),
     IMAGES_PDF("PDF", "gabung", setOf(Kind.IMAGE), combines = true),
-    SCAN_PDF("Scan", "PDF H/P", setOf(Kind.IMAGE), combines = true),
-    SCAN_COLOR("Scan", "PDF warna", setOf(Kind.IMAGE), combines = true),
-    SCAN_JPG("Scan", "JPG", setOf(Kind.IMAGE)),
+    /** Opens the "Atur scan" screen; saving happens from there. */
+    SCAN("Scan", "dokumen", setOf(Kind.IMAGE), combines = true),
     IMAGE_OCR_TXT("Teks", "OCR", setOf(Kind.IMAGE)),
     IMAGE_OCR_DOCX("DOCX", "OCR", setOf(Kind.IMAGE)),
 
@@ -127,11 +130,8 @@ object DesktopConverters {
         try {
             if (action.combines) {
                 val first = files.first().file
-                val scan = action == Action.SCAN_PDF || action == Action.SCAN_COLOR
                 val name = when {
                     action == Action.PDF_MERGE -> "Gabungan ${files.size} PDF.pdf"
-                    scan && files.size == 1 -> base(first.name) + " (scan).pdf"
-                    scan -> "Scan ${files.size} halaman.pdf"
                     files.size == 1 -> base(first.name) + ".pdf"
                     else -> "Gabungan ${files.size} gambar.pdf"
                 }
@@ -139,10 +139,6 @@ object DesktopConverters {
                 try {
                     when (action) {
                         Action.PDF_MERGE -> DesktopPdf.merge(files.map { it.file }, out) { progress(it, "Menggabungkan PDF") }
-                        Action.SCAN_PDF, Action.SCAN_COLOR -> DesktopImages.scanToPdf(
-                            files.map { it.file }, out, work,
-                            if (action == Action.SCAN_PDF) DocScanner.Mode.BW else DocScanner.Mode.COLOR,
-                        ) { progress(it, "Memindai halaman") }
                         else -> DesktopImages.toPdf(files.map { it.file }, out, work) { progress(it, "Menyusun PDF") }
                     }
                     results += out
@@ -173,6 +169,55 @@ object DesktopConverters {
         } finally {
             withContext(Dispatchers.IO + NonCancellable) { work.deleteRecursively() }
         }
+    }
+
+    /** Saves the pages set up on the "Atur scan" screen: one PDF, or one JPG per page. */
+    suspend fun scan(
+        files: List<InputFile>,
+        plans: List<PagePlan>,
+        options: ScanOptions,
+        asPdf: Boolean,
+        progress: (Float, String) -> Unit,
+    ): Outcome = withContext(Dispatchers.Default) {
+        val results = ArrayList<File>()
+        val errors = ArrayList<String>()
+        val load: suspend (Int) -> DocScanner.Picture = { i ->
+            ensureActive()
+            DesktopImages.picture(files[i].file, ScanJob.SOURCE_SIDE)
+        }
+        val first = files.first().file
+        if (asPdf) {
+            val out = target(first, if (files.size == 1) base(first.name) + " (scan).pdf" else "Scan ${files.size} halaman.pdf")
+            try {
+                val reader = DesktopOcr.Reader()
+                out.outputStream().buffered().use { stream ->
+                    ScanJob.toPdf(plans, options, stream, load, DesktopImages::jpegBytes, DesktopImages::readability,
+                        { reader.words(DesktopImages.image(it)) }) { p ->
+                        progress(p, "Menyimpan halaman ${(p * files.size).toInt().coerceIn(0, files.size - 1) + 1} dari ${files.size}")
+                    }
+                }
+                results += out
+            } catch (e: CancellationException) {
+                out.delete(); throw e
+            } catch (e: Throwable) {
+                out.delete(); errors += message(e)
+            }
+        } else {
+            files.forEachIndexed { i, f ->
+                progress(i.toFloat() / files.size, f.name)
+                val out = target(f.file, base(f.name) + " (scan).jpg")
+                try {
+                    val page = ScanJob.render(load(i), plans[i], options, DesktopImages::readability)
+                    out.writeBytes(DesktopImages.jpegBytes(page, options.quality.jpeg))
+                    results += out
+                } catch (e: CancellationException) {
+                    out.delete(); throw e
+                } catch (e: Throwable) {
+                    out.delete(); errors += "${f.name}: ${message(e)}"
+                }
+            }
+        }
+        Outcome(results, errors)
     }
 
     private fun message(e: Throwable): String = when (e) {
@@ -219,15 +264,6 @@ object DesktopConverters {
                         else -> DesktopImages.writeJpg(img, out("${b}_kecil.jpg"), 82, maxSide = 1920)
                     }
                 }
-                onProgress(1f)
-            }
-
-            Action.SCAN_JPG -> {
-                val img = DesktopImages.read(src, work)
-                onProgress(0.3f)
-                val scanned = withContext(Dispatchers.Default) { DesktopImages.scan(img, DocScanner.Mode.COLOR) }
-                onProgress(0.8f)
-                withContext(Dispatchers.IO) { DesktopImages.writeJpg(scanned, out("$b (scan).jpg"), 90) }
                 onProgress(1f)
             }
 
@@ -283,7 +319,7 @@ object DesktopConverters {
                 onProgress(1f)
             }
 
-            Action.IMAGES_PDF, Action.PDF_MERGE, Action.SCAN_PDF, Action.SCAN_COLOR -> error("handled in run()")
+            Action.IMAGES_PDF, Action.PDF_MERGE, Action.SCAN -> error("handled in run()")
         }
     }
 

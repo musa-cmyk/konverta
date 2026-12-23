@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -62,6 +64,7 @@ import com.musacmyk.konverta.standar.StandarViewModel
 import com.musacmyk.konverta.convert.MediaConvert
 import com.musacmyk.konverta.convert.OutputStore
 import com.musacmyk.konverta.model.Action
+import com.musacmyk.konverta.scan.ScanEditor
 import com.musacmyk.konverta.model.InputFile
 import com.musacmyk.konverta.model.Kind
 import com.musacmyk.konverta.model.ResultItem
@@ -104,6 +107,20 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
     DisposableEffect(state.working) {
         view.keepScreenOn = state.working
         onDispose { view.keepScreenOn = false }
+    }
+
+    if (vm.cameraOpen) {
+        CameraScreen(vm.cameraShots, vm.autoShutter, vm::useAutoShutter, onDone = vm::addPhotos, onClose = vm::closeCamera)
+        return
+    }
+    vm.scan?.let { scan ->
+        BackHandler { vm.closeScan() }
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.systemBarsPadding()) {
+                ScanEditor(scan, onSave = vm::saveScan, onClose = vm::closeScan, onAddPhoto = onCamera)
+            }
+        }
+        return
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -226,7 +243,7 @@ private fun PickCard(onPickFiles: () -> Unit, onCamera: () -> Unit) {
             Text("Mau ubah file apa?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onPickFiles) { Text("Pilih file") }
-                FilledTonalButton(onClick = onCamera) { Text("📷 Kamera") }
+                FilledTonalButton(onClick = onCamera) { Text("📷 Scan kamera") }
             }
             Text(
                 "Atau dari Galeri / File Manager: tekan Bagikan → Konverta.\n" +
@@ -286,7 +303,7 @@ private fun Hints(actions: List<Action>, working: Boolean, status: String, onCan
                 if (Action.PDF_COMPRESS in actions) add("Kompres PDF mengecilkan gambar di dalamnya; PDF yang isinya hanya teks tidak banyak berubah.")
                 if (Action.PDF_MERGE in actions) add("Gabung PDF mengikuti urutan file yang dipilih.")
                 if (Action.IMAGES_PDF in actions) add("PDF menggabungkan semua foto sesuai urutan pilih.")
-                if (Action.SCAN_PDF in actions) add("Scan: tepi kertas dicari otomatis, diluruskan, dan dibersihkan. Paling bagus jika kertas difoto di atas alas yang lebih gelap.")
+                if (Action.SCAN in actions) add("Scan: kertas diluruskan dan dibersihkan. Sudut, filter, ukuran kertas, dan kualitas bisa diatur sebelum disimpan.")
                 if (Action.DOCX_PDF in actions) add("DOCX: hanya teksnya, tanpa gambar & format.")
             }
             notes.forEach {

@@ -9,12 +9,17 @@
     <!-- Only for the bell: two GET requests (meta/info.json and the latest GitHub release). Files are never uploaded. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Konverta's document camera; asked for only when that screen is opened. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
     <application
         android:allowBackup="true"
+        android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"

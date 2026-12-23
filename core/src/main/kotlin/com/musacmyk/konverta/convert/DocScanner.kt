@@ -12,7 +12,8 @@ import kotlin.math.roundToInt
  */
 object DocScanner {
 
-    enum class Mode { BW, COLOR, GRAY }
+    /** ORIGINAL only straightens; the others also clean the paper. */
+    enum class Mode { ORIGINAL, COLOR, BW, GRAY }
 
     /** Corner points in the source picture: top-left, top-right, bottom-right, bottom-left. */
     data class Quad(val x: DoubleArray, val y: DoubleArray) {
@@ -36,23 +37,38 @@ object DocScanner {
      */
     fun scan(src: Picture, mode: Mode, maxSide: Int = 2480, readability: ((Picture) -> Int)? = null): Picture {
         val quad = findPage(src) ?: full(src)
+        return render(src, quad, turnsFor(src, quad, readability), mode, maxSide, tidyEdges = true)
+    }
+
+    /** Straightens [quad], applies [mode] and turns the page [turns] quarters clockwise. */
+    fun render(src: Picture, quad: Quad, turns: Int, mode: Mode, maxSide: Int, tidyEdges: Boolean): Picture {
         val flat = warp(src, quad, maxSide)
-        val clean = cleanBorders(enhance(flat, mode))
-        return upright(clean, readability)
+        val clean = when {
+            mode == Mode.ORIGINAL -> flat
+            // Corners placed by hand are trusted: a line at the edge may be the frame of a table.
+            tidyEdges -> cleanBorders(enhance(flat, mode))
+            else -> enhance(flat, mode)
+        }
+        return turn(clean, turns)
     }
 
     // ------------------------------------------------------------------------------------------ orientation
 
-    /** Turns the page a quarter when its lines of text run top-to-bottom. */
-    fun upright(p: Picture, readability: ((Picture) -> Int)? = null): Picture {
-        if (!textRunsVertically(p)) return p
-        val ccw = rotate(p, clockwise = false)
-        if (readability == null) return ccw
-        val cw = rotate(p, clockwise = true)
-        val small = { q: Picture -> shrink(q, 1400) }
-        val a = runCatching { readability(small(ccw)) }.getOrDefault(0)
-        val b = runCatching { readability(small(cw)) }.getOrDefault(0)
-        return if (b > a + 5) cw else ccw
+    fun turn(p: Picture, turns: Int): Picture = when (((turns % 4) + 4) % 4) {
+        1 -> rotate(p, clockwise = true)
+        2 -> rotate(rotate(p, clockwise = true), clockwise = true)
+        3 -> rotate(p, clockwise = false)
+        else -> p
+    }
+
+    /** Quarter turns clockwise (0, 1 or 3) that put the text of the page inside [quad] upright. */
+    fun turnsFor(src: Picture, quad: Quad, readability: ((Picture) -> Int)? = null): Int {
+        val p = cleanBorders(enhance(warp(src, quad, 1400), Mode.BW))
+        if (!textRunsVertically(p)) return 0
+        if (readability == null) return 3
+        val a = runCatching { readability(rotate(p, clockwise = false)) }.getOrDefault(0)
+        val b = runCatching { readability(rotate(p, clockwise = true)) }.getOrDefault(0)
+        return if (b > a + 5) 1 else 3
     }
 
     /**
@@ -183,15 +199,20 @@ object DocScanner {
      * like a page (too small, almost the whole frame, or not a convex quadrilateral).
      */
     fun findPage(src: Picture): Quad? {
-        val scale = min(1.0, 480.0 / max(src.width, src.height))
-        val w = max(8, (src.width * scale).roundToInt())
-        val h = max(8, (src.height * scale).roundToInt())
+        return findPage(src.width, src.height) { x, y -> luma(src.argb[y * src.width + x]) }
+    }
+
+    /** The same on any source of brightness values (0–255), such as a camera preview frame. */
+    fun findPage(width: Int, height: Int, brightness: (x: Int, y: Int) -> Int): Quad? {
+        val scale = min(1.0, 480.0 / max(width, height))
+        val w = max(8, (width * scale).roundToInt())
+        val h = max(8, (height * scale).roundToInt())
         val gray = IntArray(w * h)
         for (y in 0 until h) {
-            val sy = min(src.height - 1, (y / scale).toInt())
+            val sy = min(height - 1, (y / scale).toInt())
             for (x in 0 until w) {
-                val sx = min(src.width - 1, (x / scale).toInt())
-                gray[y * w + x] = luma(src.argb[sy * src.width + sx])
+                val sx = min(width - 1, (x / scale).toInt())
+                gray[y * w + x] = brightness(sx, sy)
             }
         }
         val blurred = boxBlur(gray, w, h, max(2, w / 120))
@@ -216,10 +237,10 @@ object DocScanner {
             DoubleArray(4) { (idx[it] % w + 0.5) / scale },
             DoubleArray(4) { (idx[it] / w + 0.5) / scale },
         )
-        val quadShare = q.area() / (src.width.toDouble() * src.height)
+        val quadShare = q.area() / (width.toDouble() * height)
         // The paper must fill most of the region we found (a rectangle-ish blob), and not simply be the frame.
         val fill = region.size / (q.area() * scale * scale)
-        if (quadShare < 0.15 || quadShare > 0.985 || fill < 0.80 || !convex(q)) return null
+        if (quadShare < 0.15 || quadShare > 0.985 || fill < 0.80 || !isConvex(q)) return null
         return inset(q, 0.008)
     }
 
@@ -229,7 +250,8 @@ object DocScanner {
         return Quad(DoubleArray(4) { q.x[it] + (cx - q.x[it]) * f * 2 }, DoubleArray(4) { q.y[it] + (cy - q.y[it]) * f * 2 })
     }
 
-    private fun convex(q: Quad): Boolean {
+    /** True for a proper four-sided shape: no crossed sides and no inward corner. */
+    fun isConvex(q: Quad): Boolean {
         var sign = 0
         for (i in 0 until 4) {
             val a = i; val b = (i + 1) % 4; val c = (i + 2) % 4
@@ -371,6 +393,7 @@ object DocScanner {
         val bg = IntArray(n) { i -> bgSmall[min(sh - 1, (i / w) / k) * sw + min(sw - 1, (i % w) / k)] }
         val out = IntArray(n)
         when (mode) {
+            Mode.ORIGINAL -> return p
             Mode.BW -> {
                 for (i in 0 until n) {
                     val b = max(1, bg[i])

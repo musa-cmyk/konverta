@@ -52,6 +52,25 @@ object Ocr {
             return text to conf
         }
 
+        fun words(bmp: Bitmap): List<OcrWord> {
+            api.setImage(bmp)
+            api.utF8Text // runs the recognition
+            val out = ArrayList<OcrWord>()
+            val it = api.resultIterator
+            if (it != null) {
+                val word = TessBaseAPI.PageIteratorLevel.RIL_WORD
+                it.begin()
+                do {
+                    val text = it.getUTF8Text(word)?.trim().orEmpty()
+                    val r = it.getBoundingRect(word)
+                    if (text.isNotEmpty()) out += OcrWord(text, r.left, r.top, r.right, r.bottom, it.confidence(word).toInt())
+                } while (it.next(word))
+                it.delete()
+            }
+            api.clear()
+            return out
+        }
+
         override fun close() = api.recycle()
     }
 
@@ -81,6 +100,12 @@ object Ocr {
                 }
             }
             return OcrText.clean(e.read(bmp).first)
+        }
+
+        /** Words with their places, for the hidden text layer of a scan. */
+        fun words(bmp: Bitmap): List<OcrWord> {
+            if (engine == null) read(bmp)
+            return engine!!.words(bmp)
         }
 
         override fun close() {

@@ -1,11 +1,22 @@
 package com.musacmyk.konverta
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.musacmyk.konverta.convert.Clip
 import com.musacmyk.konverta.convert.Converters
+import com.musacmyk.konverta.convert.ImageConvert
+import com.musacmyk.konverta.convert.Outcome
+import com.musacmyk.konverta.scan.ScanModel
+import com.musacmyk.konverta.scan.ScanOutput
+import com.musacmyk.konverta.standar.PrefsStore
 import com.musacmyk.konverta.model.Action
 import com.musacmyk.konverta.model.Kind
 import com.musacmyk.konverta.model.InputFile
@@ -45,8 +56,85 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state.asStateFlow()
     private var job: Job? = null
 
+    /** The open "Atur scan" screen, or null. */
+    var scan by mutableStateOf<ScanModel<InputFile>?>(null)
+        private set
+
+    /** Kept after saving or closing, so opening Scan again for the same photos keeps the corners. */
+    private var lastScan: ScanModel<InputFile>? = null
+
+    var cameraOpen by mutableStateOf(false)
+        private set
+    val cameraShots = mutableStateListOf<Uri>()
+    private val prefs = PrefsStore(app.getSharedPreferences("scan", Context.MODE_PRIVATE))
+    var autoShutter by mutableStateOf(prefs.getString("camera.auto") != "0")
+        private set
+
+    fun openCamera() {
+        if (_state.value.working) return
+        cameraShots.clear()
+        cameraOpen = true
+    }
+
+    fun closeCamera() {
+        cameraOpen = false
+        cameraShots.clear()
+    }
+
+    fun useAutoShutter(on: Boolean) {
+        autoShutter = on
+        prefs.putString("camera.auto", if (on) "1" else "0")
+    }
+
+    /** Photos from Konverta's camera: added to the pictures already chosen, then straight to "Atur scan". */
+    fun addPhotos(uris: List<Uri>) {
+        closeCamera()
+        if (uris.isEmpty() || _state.value.working) return
+        viewModelScope.launch {
+            val new = withContext(Dispatchers.IO) { uris.map { Converters.describe(getApplication<Application>(), it) } }
+            val old = _state.value.files.takeIf { l -> l.isNotEmpty() && l.all { it.kind == Kind.IMAGE } }.orEmpty()
+            val files = old + new
+            _state.update { UiState(files = files, actions = Action.forFiles(files), results = it.results) }
+            val open = (scan ?: lastScan)?.takeIf { old.isNotEmpty() }
+            if (open != null) {
+                open.addPages(new)
+                scan = open
+            } else {
+                scan = newScan(files)
+                if (old.isNotEmpty()) scan?.index = old.size
+            }
+            lastScan = scan
+        }
+    }
+
+    private fun newScan(files: List<InputFile>): ScanModel<InputFile> {
+        val app = getApplication<Application>()
+        return ScanModel(
+            files, prefs,
+            load = { f, side -> ImageConvert.picture(app, f.uri, side) },
+            readability = { ImageConvert.readability(app, it) },
+            toBitmap = { ImageConvert.bitmap(it).asImageBitmap() },
+        )
+    }
+
+    fun closeScan() {
+        scan = null
+    }
+
+    fun saveScan(output: ScanOutput) {
+        val model = scan ?: return
+        scan = null
+        val files = model.pages.map { it.source }
+        val plans = model.pages.map { it.plan() }
+        work(Action.SCAN) { progress ->
+            Converters.scan(getApplication<Application>(), files, plans, model.options, output == ScanOutput.PDF, progress)
+        }
+    }
+
     fun setInputs(uris: List<Uri>) {
         if (uris.isEmpty() || _state.value.working) return
+        scan = null
+        lastScan = null
         viewModelScope.launch {
             val files = withContext(Dispatchers.IO) { uris.distinct().map { Converters.describe(getApplication<Application>(), it) } }
             val actions = Action.forFiles(files)
@@ -65,15 +153,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Adds pictures (e.g. a new camera shot) after the selected pictures; anything else is replaced. */
-    fun addInputs(uris: List<Uri>) {
-        val current = _state.value.files
-        val keep = if (current.isNotEmpty() && current.all { it.kind == Kind.IMAGE }) current.map { it.uri } else emptyList()
-        setInputs(keep + uris)
-    }
-
     fun clearInputs() {
         if (_state.value.working) return
+        lastScan = null
         _state.update { UiState(results = it.results) }
     }
 
@@ -88,16 +170,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun convert(action: Action) {
         val current = _state.value
         if (current.working || current.files.isEmpty()) return
+        if (action == Action.SCAN) {
+            scan = lastScan ?: newScan(current.files)
+            lastScan = scan
+            return
+        }
+        work(action) { progress ->
+            val clip = if (current.trimmable && current.trimOn && current.trimEndMs - current.trimStartMs >= 500L) {
+                val full = current.files[0].durationMs
+                Clip(current.trimStartMs, if (current.trimEndMs >= full) null else current.trimEndMs)
+            } else null
+            Converters.run(getApplication<Application>(), action, current.files, clip, progress)
+        }
+    }
+
+    /** Runs one job with progress, results and cancel. */
+    private fun work(action: Action, block: suspend ((Float, String) -> Unit) -> Outcome) {
         _state.update { it.copy(working = true, running = action, progress = 0f, status = "Menyiapkan…", errors = emptyList(), notice = null) }
         job = viewModelScope.launch {
             try {
-                val clip = if (current.trimmable && current.trimOn && current.trimEndMs - current.trimStartMs >= 500L) {
-                    val full = current.files[0].durationMs
-                    Clip(current.trimStartMs, if (current.trimEndMs >= full) null else current.trimEndMs)
-                } else null
-                val outcome = Converters.run(getApplication<Application>(), action, current.files, clip) { fraction, label ->
-                    _state.update { it.copy(progress = fraction, status = label) }
-                }
+                val outcome = block { fraction, label -> _state.update { it.copy(progress = fraction, status = label) } }
                 _state.update {
                     it.copy(
                         working = false, running = null, progress = 1f, status = "",

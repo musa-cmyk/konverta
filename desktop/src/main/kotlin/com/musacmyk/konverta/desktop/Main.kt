@@ -49,6 +49,14 @@ import androidx.compose.ui.window.rememberWindowState
 import com.musacmyk.konverta.desktop.engine.Action
 import com.musacmyk.konverta.desktop.engine.Clip
 import com.musacmyk.konverta.desktop.engine.DesktopConverters
+import com.musacmyk.konverta.desktop.engine.DesktopImages
+import com.musacmyk.konverta.desktop.engine.Outcome
+import com.musacmyk.konverta.desktop.standar.PrefsStore
+import com.musacmyk.konverta.scan.ScanEditor
+import com.musacmyk.konverta.scan.ScanModel
+import com.musacmyk.konverta.scan.ScanOutput
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import java.util.prefs.Preferences
 import com.musacmyk.konverta.desktop.engine.InputFile
 import com.musacmyk.konverta.desktop.engine.Kind
 import com.musacmyk.konverta.convert.KONVERTA
@@ -116,9 +124,42 @@ class AppModel {
 
     fun setDragging(on: Boolean) = _state.update { it.copy(dragging = on) }
 
+    /** The open "Atur scan" screen, or null; [lastScan] keeps its settings for the same photos. */
+    var scan by mutableStateOf<ScanModel<InputFile>?>(null)
+        private set
+    private var lastScan: ScanModel<InputFile>? = null
+    private val scanStore = PrefsStore(Preferences.userRoot().node("konverta/scan"))
+
+    fun closeScan() {
+        scan = null
+    }
+
+    fun addScanPages(files: List<File>) {
+        val open = scan ?: return
+        scope.launch {
+            val new = withContext(Dispatchers.IO) { files.filter { it.isFile }.map { DesktopConverters.describe(it) } }.filter { it.kind == Kind.IMAGE }
+            _state.update { it.copy(files = it.files + new) }
+            open.addPages(new)
+        }
+    }
+
+    fun saveScan(output: ScanOutput) {
+        val open = scan ?: return
+        scan = null
+        val files = open.pages.map { it.source }
+        val plans = open.pages.map { it.plan() }
+        work(Action.SCAN) { progress -> DesktopConverters.scan(files, plans, open.options, output == ScanOutput.PDF, progress) }
+    }
+
     fun setInputs(files: List<File>) {
         val list = files.filter { it.isFile }.distinctBy { it.absolutePath }
         if (list.isEmpty() || _state.value.working) return
+        // Files dropped on the open scan screen become extra pages.
+        if (scan != null) {
+            addScanPages(list)
+            return
+        }
+        lastScan = null
         scope.launch {
             val described = withContext(Dispatchers.IO) { list.map { DesktopConverters.describe(it) } }
             val actions = Action.forFiles(described)
@@ -136,7 +177,9 @@ class AppModel {
     }
 
     fun clearInputs() {
-        if (!_state.value.working) _state.update { UiState(results = it.results) }
+        if (_state.value.working) return
+        lastScan = null
+        _state.update { UiState(results = it.results) }
     }
 
     fun setTrimOn(on: Boolean) {
@@ -150,14 +193,31 @@ class AppModel {
     fun convert(action: Action) {
         val cur = _state.value
         if (cur.working || cur.files.isEmpty()) return
+        if (action == Action.SCAN) {
+            scan = lastScan ?: ScanModel(
+                cur.files, scanStore,
+                load = { f, side -> DesktopImages.picture(f.file, side) },
+                readability = DesktopImages::readability,
+                toBitmap = { DesktopImages.image(it).toComposeImageBitmap() },
+            )
+            lastScan = scan
+            return
+        }
+        work(action) { progress ->
+            val clip = if (cur.trimmable && cur.trimOn && cur.trimEndMs - cur.trimStartMs >= 500L) {
+                Clip(cur.trimStartMs, if (cur.trimEndMs >= cur.files[0].durationMs) null else cur.trimEndMs)
+            } else null
+            DesktopConverters.run(action, cur.files, clip, progress)
+        }
+    }
+
+    /** Runs one job with progress, results and cancel. */
+    private fun work(action: Action, block: suspend ((Float, String) -> Unit) -> Outcome) {
         _state.update { it.copy(working = true, running = action, progress = 0f, status = "Menyiapkan…", errors = emptyList(), notice = null) }
         job = scope.launch {
             try {
-                val clip = if (cur.trimmable && cur.trimOn && cur.trimEndMs - cur.trimStartMs >= 500L) {
-                    Clip(cur.trimStartMs, if (cur.trimEndMs >= cur.files[0].durationMs) null else cur.trimEndMs)
-                } else null
                 val outcome = withContext(Dispatchers.Default) {
-                    DesktopConverters.run(action, cur.files, clip) { p, label -> _state.update { it.copy(progress = p, status = label) } }
+                    block { p, label -> _state.update { it.copy(progress = p, status = label) } }
                 }
                 _state.update {
                     it.copy(working = false, running = null, progress = 1f, status = "", results = outcome.results + it.results, errors = outcome.errors)
@@ -216,10 +276,16 @@ fun main() = application {
             onDispose { window.contentPane.dropTarget = null }
         }
         KonvertaTheme {
-            App(model, standar) {
+            fun choose(): List<File> {
                 val dialog = FileDialog(null as Frame?, "Pilih file", FileDialog.LOAD).apply { isMultipleMode = true }
                 dialog.isVisible = true
-                model.setInputs(dialog.files?.toList().orEmpty())
+                return dialog.files?.toList().orEmpty()
+            }
+            val scan = model.scan
+            if (scan != null) {
+                ScanEditor(scan, onSave = model::saveScan, onClose = model::closeScan, onAddPhoto = { model.addScanPages(choose()) })
+            } else {
+                App(model, standar) { model.setInputs(choose()) }
             }
         }
     }
@@ -337,7 +403,7 @@ private fun DropCard(dragging: Boolean, onPick: () -> Unit) {
             Button(onClick = onPick) { Text("Pilih file") }
             Text(
                 "Video & audio → MP3, M4A, MP4, kompres, WhatsApp, GIF, potong\n" +
-                    "Foto → JPG, PNG, WEBP, PDF, teks (OCR)\n" +
+                    "Foto → JPG, PNG, WEBP, PDF, scan dokumen, teks (OCR)\n" +
                     "PDF → DOCX, TXT, gambar · gabung, pisah, kompres PDF\n" +
                     "TXT → PDF/DOCX · DOCX → PDF/TXT",
                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
@@ -425,7 +491,7 @@ private fun Hints(actions: List<Action>, working: Boolean, status: String, onCan
                 if (Action.PDF_DOCX in actions) add("PDF → DOCX/TXT: halaman hasil scan dibaca dengan OCR (Arab, Indonesia, Inggris). Hasil OCR perlu dicek ulang.")
                 if (Action.IMAGE_OCR_TXT in actions) add("Teks/DOCX (OCR): mengambil tulisan dari foto atau scan.")
                 if (Action.IMAGES_PDF in actions) add("PDF menggabungkan semua foto sesuai urutan pilih.")
-                if (Action.SCAN_PDF in actions) add("Scan: tepi kertas dicari otomatis, diluruskan, dan dibersihkan. Paling bagus jika kertas difoto di atas alas yang lebih gelap.")
+                if (Action.SCAN in actions) add("Scan: kertas diluruskan dan dibersihkan. Sudut, filter, ukuran kertas, dan kualitas bisa diatur sebelum disimpan.")
                 if (Action.DOCX_PDF in actions) add("DOCX → PDF: hanya teksnya, tanpa gambar & format.")
             }
             notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), textAlign = TextAlign.Center) }

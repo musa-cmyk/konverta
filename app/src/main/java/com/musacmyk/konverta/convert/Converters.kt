@@ -12,6 +12,7 @@ import com.musacmyk.konverta.model.Kinds
 import com.musacmyk.konverta.model.ResultItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -67,11 +68,8 @@ object Converters {
         val work = File(context.cacheDir, "work").apply { mkdirs() }
         try {
             if (action.combines) {
-                val scan = action == Action.SCAN_PDF || action == Action.SCAN_COLOR
                 val name = when {
                     action == Action.PDF_MERGE -> "Gabungan ${files.size} PDF.pdf"
-                    scan && files.size == 1 -> Names.base(files[0].name) + " (scan).pdf"
-                    scan -> "Scan ${files.size} halaman.pdf"
                     files.size == 1 -> Names.base(files[0].name) + ".pdf"
                     else -> "Gabungan ${files.size} gambar.pdf"
                 }
@@ -79,10 +77,6 @@ object Converters {
                     results += OutputStore.save(context, name, "application/pdf") { out ->
                         when (action) {
                             Action.PDF_MERGE -> PdfTools.merge(context, files.map { it.uri }, out) { p -> progress(p, "Menggabungkan PDF") }
-                            Action.SCAN_PDF, Action.SCAN_COLOR -> ImageConvert.scanToPdf(
-                                context, files.map { it.uri }, out,
-                                if (action == Action.SCAN_PDF) DocScanner.Mode.BW else DocScanner.Mode.COLOR,
-                            ) { p -> progress(p, "Memindai halaman") }
                             else -> ImageConvert.imagesToPdf(context, files.map { it.uri }, out) { p -> progress(p, "Menyusun PDF") }
                         }
                     }
@@ -111,6 +105,56 @@ object Converters {
         } finally {
             withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { work.deleteRecursively() }
         }
+    }
+
+    /** Saves the pages set up on the "Atur scan" screen: one PDF, or one JPG per page. */
+    suspend fun scan(
+        context: Context,
+        files: List<InputFile>,
+        plans: List<PagePlan>,
+        options: ScanOptions,
+        asPdf: Boolean,
+        progress: (fraction: Float, label: String) -> Unit,
+    ): Outcome = withContext(Dispatchers.Default) {
+        val results = mutableListOf<ResultItem>()
+        val errors = mutableListOf<String>()
+        val readability = { p: DocScanner.Picture -> ImageConvert.readability(context, p) }
+        val load: suspend (Int) -> DocScanner.Picture = { i ->
+            ensureActive()
+            ImageConvert.picture(context, files[i].uri, ScanJob.SOURCE_SIDE)
+        }
+        if (asPdf) {
+            val name = if (files.size == 1) Names.base(files[0].name) + " (scan).pdf" else "Scan ${files.size} halaman.pdf"
+            try {
+                Ocr.Reader(context).use { reader ->
+                    results += OutputStore.save(context, name, "application/pdf") { out ->
+                        ScanJob.toPdf(plans, options, out, load, ImageConvert::jpegBytes, readability, { page ->
+                            val b = ImageConvert.bitmap(page)
+                            try { reader.words(b) } finally { b.recycle() }
+                        }) { p -> progress(p, "Menyimpan halaman ${(p * files.size).toInt().coerceIn(0, files.size - 1) + 1} dari ${files.size}") }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                errors += message(e)
+            }
+        } else {
+            files.forEachIndexed { i, f ->
+                progress(i.toFloat() / files.size, f.name)
+                try {
+                    val page = ScanJob.render(load(i), plans[i], options, readability)
+                    results += OutputStore.save(context, Names.base(f.name) + " (scan).jpg", "image/jpeg") {
+                        it.write(ImageConvert.jpegBytes(page, options.quality.jpeg))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    errors += "${f.name}: ${message(e)}"
+                }
+            }
+        }
+        Outcome(results, errors)
     }
 
     private fun message(e: Throwable): String = when (e) {
@@ -180,20 +224,6 @@ object Converters {
             Action.GIF -> listOf(OutputStore.save(context, "$base.gif", "image/gif") { out ->
                 MediaConvert.toGif(context, file.uri, out, clip, onProgress)
             })
-
-            Action.SCAN_JPG -> {
-                val bmp = withContext(Dispatchers.Default) {
-                    val src = ImageConvert.decode(context, file.uri, 3200)
-                    try { ImageConvert.scan(context, src, DocScanner.Mode.COLOR) } finally { src.recycle() }
-                }
-                onProgress(0.8f)
-                try {
-                    listOf(OutputStore.save(context, "$base (scan).jpg", "image/jpeg") { ImageConvert.writeJpg(bmp, it, 90) })
-                        .also { onProgress(1f) }
-                } finally {
-                    bmp.recycle()
-                }
-            }
 
             Action.IMAGE_OCR_TXT, Action.IMAGE_OCR_DOCX -> {
                 val text = withContext(Dispatchers.Default) {
@@ -316,7 +346,7 @@ object Converters {
                 }
             }
 
-            Action.IMAGES_PDF, Action.PDF_MERGE, Action.SCAN_PDF, Action.SCAN_COLOR -> error("handled in run()")
+            Action.IMAGES_PDF, Action.PDF_MERGE, Action.SCAN -> error("handled in run()")
         }
     }
 
