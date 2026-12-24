@@ -44,7 +44,7 @@ print("versi", version)
 
 # 1. Opening animation, filmed (the test machine turns animations off)
 start(12); stop(); shell("settings put global animator_duration_scale 1")
-rec = subprocess.Popen(["adb", "shell", "screenrecord --time-limit 8 --size 540x1200 /sdcard/buka.mp4"]); time.sleep(1.5)
+rec = subprocess.Popen(["adb", "shell", "screenrecord --time-limit 20 --size 540x1200 /sdcard/buka.mp4"]); time.sleep(1.5)
 start(0); rec.wait(); sh("pull", "/sdcard/buka.mp4", f"{OUT}/buka.mp4")
 check("menu tampil setelah animasi pembuka", bool(wait("Pilih file", 15)))
 shell("settings put global animator_duration_scale 0"); stop()
@@ -79,7 +79,19 @@ tap("Bagikan aplikasi"); tap("Kirim aplikasinya"); check("pesan penyimpanan penu
 shell("rm -f /data/local/tmp/penuh"); stop()
 
 # 5. Bell: the update to the latest release is offered
-start(); tap("Notifikasi"); check("Update tersedia di lonceng", bool(wait("Update tersedia", 30)) and bool(find("Unduh APK"))); shot("5-lonceng"); stop()
+# (GitHub allows only a few anonymous requests per hour from one address, and test machines share theirs.)
+def github():
+    r = subprocess.run(["curl", "-s", "-i", "https://api.github.com/repos/musa-cmyk/konverta/releases/latest"], capture_output=True, text=True).stdout
+    return r.split("\n")[0].strip(), (re.search(r"x-ratelimit-remaining: (\d+)", r, re.I) or [0, "?"])[1]
+start(); tap("Notifikasi"); wait("Periksa sekarang")
+for i in range(8):
+    if find("Update tersedia"): break
+    print("GitHub dari mesin uji:", *github(), flush=True)
+    tap("Periksa sekarang"); time.sleep(8 if i < 3 else 45)
+check("Update tersedia di lonceng", bool(find("Update tersedia")) and bool(find("Unduh APK"))); shot("5-lonceng")
+tap("Unduh APK"); time.sleep(6)
+asked = re.findall(r"releases/download/\S+", shell("logcat -d | grep -i releases/download") + shell("dumpsys activity intents; dumpsys activity activities"))
+print("alamat unduhan update:", asked[:2]); stop()
 
 # 6. Camera and scan with the emulator's camera
 shell(f"pm grant {PKG} android.permission.CAMERA"); start()
@@ -87,7 +99,7 @@ tap("Scan kamera"); time.sleep(12); shot("6-kamera")
 check("kamera terbuka", bool(find("Potret")) and not find("tidak bisa dibuka"))
 if not find("Lanjut"): tap("Potret")
 check("foto tersimpan", bool(wait("Lanjut", 25))); tap("Lanjut")
-check("layar Atur scan terbuka", bool(wait("Simpan PDF", 40))); time.sleep(8); shot("7-atur-scan")
+check("layar Atur scan terbuka", bool(wait("Atur scan", 40))); time.sleep(8); shot("7-atur-scan")
 if find("Selesai"): tap("Selesai"); time.sleep(5)
 tap("Simpan PDF"); check("PDF scan tersimpan", bool(wait("(scan).pdf", 90))); shot("8-hasil")
 check("berkas PDF ada", ".pdf" in shell("ls /sdcard/Download/Konverta"))

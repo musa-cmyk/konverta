@@ -50,7 +50,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1
           pip install -q pillow
-          ffmpeg -loglevel error -i shots/buka.mp4 -vf "fps=6,scale=180:-2,tile=12x4" -frames:v 1 shots/0-buka.png || true
+          ffmpeg -loglevel error -i shots/buka.mp4 -vf "select='gt(scene,0.0004)',scale=180:-2,tile=12x4" -fps_mode vfr -frames:v 1 shots/0-buka.png || true
           python3 - <<'PY'
           import glob, base64, io, os
           from PIL import Image
