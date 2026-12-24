@@ -3,6 +3,8 @@ name: Build APK & Windows
 on:
   push:
     branches: [ main, master, 'feat/**' ]
+    # Documentation and test scripts alone must not become a new version on everyone's phone.
+    paths-ignore: [ "README.md", "docs/**", "uji/**", ".github/workflows/potret.yml", ".github/workflows/uji-hp.yml" ]
   workflow_dispatch:
 
 permissions:

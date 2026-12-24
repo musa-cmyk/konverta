@@ -29,14 +29,16 @@ def pick(name):
     tap("Pilih file"); time.sleep(3)
     if not find(re.escape(name)): tap("Show roots", 10); tap("Downloads", 10)
     tap(re.escape(name)); wait("Kosongkan"); time.sleep(3)
-def start(): shell(f"am force-stop {PKG}"); shell(f"am start -n {PKG}/.MainActivity"); wait("Pilih file"); time.sleep(3)
+def start(): shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS"); shell(f"am force-stop {PKG}"); shell(f"am start -n {PKG}/.MainActivity"); wait("Pilih file"); time.sleep(3)
 def clean_bar():
     shell("settings put global sysui_demo_allowed 1")
     for c in ("enter", "clock -e hhmm 0900", "battery -e level 100 -e plugged false", "network -e wifi show -e level 4 -e fully true",
               "network -e mobile hide", "notifications -e visible false"): shell(f"am broadcast -a com.android.systemui.demo -e command {c}")
 
 sh("root"); time.sleep(5); sh("wait-for-device")
-shell("settings put global hide_error_dialogs 1"); time.sleep(20)
+shell("settings put global hide_error_dialogs 1"); time.sleep(25)
+# The emulator's own home screen sometimes hangs and puts a dialog over everything
+shell("am force-stop com.google.android.apps.nexuslauncher"); shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
 print(sh("install", APK))
 for f in glob.glob(f"{CONTOH}/*"):
     if f.endswith((".jpg", ".mp4")): sh("push", f, "/sdcard/Download/")
