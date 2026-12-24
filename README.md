@@ -14,23 +14,34 @@ Dibuat oleh **musa-cmyk · Ruang Digital** · [Dukung pengembangan](https://sawe
 
 ## Cara pakai
 
-| 1. Pilih file | 2. Ketuk format | 3. Atur kalau perlu | 4. Buka hasilnya |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/gambar/hp-1-pilih.webp" width="200" alt="Layar utama dengan tombol Pilih file dan Scan kamera"> | <img src="docs/gambar/hp-2-format.webp" width="200" alt="Donat berisi pilihan format untuk sebuah foto"> | <img src="docs/gambar/hp-3-atur.webp" width="200" alt="Layar Atur scan dengan pilihan filter, kertas, dan kualitas"> | <img src="docs/gambar/hp-4-hasil.webp" width="200" alt="PDF hasil scan siap dibuka atau dibagikan"> |
-| Atau tekan **Bagikan → Konverta** dari Galeri atau WhatsApp | Pilihannya menyesuaikan jenis file | Layar ini khusus untuk scan; format lain langsung diproses | Tersimpan di **Download/Konverta** |
+<p align="center">
+  <img src="docs/gambar/hp-1-pilih.webp" width="160" alt="Langkah 1: layar utama dengan tombol Pilih file dan Scan kamera">
+  <img src="docs/gambar/hp-2-format.webp" width="160" alt="Langkah 2: donat berisi pilihan format untuk sebuah foto">
+  <img src="docs/gambar/hp-3-atur.webp" width="160" alt="Langkah 3: layar Atur scan dengan pilihan filter, kertas, dan kualitas">
+  <img src="docs/gambar/hp-4-hasil.webp" width="160" alt="Langkah 4: PDF hasil scan siap dibuka atau dibagikan">
+</p>
+
+1. **Pilih file**, atau tekan **Bagikan → Konverta** dari Galeri atau WhatsApp.
+2. **Ketuk format** di donat. Pilihannya menyesuaikan jenis file.
+3. **Atur hasilnya** kalau memilih Scan. Format lain langsung diproses.
+4. **Buka hasilnya**, atau bagikan. File tersimpan di **Download/Konverta**.
 
 ## Tampilan lain
 
-| Atur sudut kertas | Potong video | Tema gelap |
-|:---:|:---:|:---:|
-| <img src="docs/gambar/hp-sudut.webp" width="200" alt="Empat titik di sudut kertas yang bisa digeser"> | <img src="docs/gambar/hp-potong.webp" width="200" alt="Penggeser untuk mengambil sebagian video"> | <img src="docs/gambar/hp-gelap.webp" width="200" alt="Konverta dengan tema gelap"> |
-| Kertas miring diluruskan otomatis, dan sudutnya bisa digeser | Ambil sebagian saja sebelum diubah | Mengikuti tema HP |
+<p align="center">
+  <img src="docs/gambar/hp-sudut.webp" width="160" alt="Empat titik di sudut kertas yang bisa digeser">
+  <img src="docs/gambar/hp-potong.webp" width="160" alt="Penggeser untuk mengambil sebagian video">
+  <img src="docs/gambar/hp-gelap.webp" width="160" alt="Konverta dengan tema gelap">
+</p>
+
+Kertas yang miring diluruskan otomatis, dan sudutnya bisa digeser sendiri. Video dan audio bisa dipotong sebelum diubah. Tema mengikuti pengaturan HP.
 
 ### Di Windows
 
-| Tema terang | Tema gelap |
-|:---:|:---:|
-| <img src="docs/gambar/windows-terang.webp" width="380" alt="Atur scan di Windows, tema terang"> | <img src="docs/gambar/windows-gelap.webp" width="380" alt="Pilihan format video di Windows, tema gelap"> |
+<p align="center">
+  <img src="docs/gambar/windows-terang.webp" width="330" alt="Atur scan di Windows, tema terang">
+  <img src="docs/gambar/windows-gelap.webp" width="330" alt="Pilihan format video di Windows, tema gelap">
+</p>
 
 <sub>Layar diambil dari Konverta 1.1.41 yang berjalan. Lembar "Menanam Kangkung" dan videonya adalah contoh buatan sendiri.</sub>
 
