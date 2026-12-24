@@ -121,6 +121,17 @@ Konverta gratis, tanpa iklan, dan semua fiturnya terbuka untuk semua orang. Kala
 
 Donasi tidak membuka fitur apa pun; tidak berdonasi pun semuanya tetap jalan. Aplikasi hanya bertanya sekali, setelah 10 konversi berhasil, dan bisa dimatikan dengan "Jangan tampilkan lagi".
 
+## Bagikan aplikasi
+
+Ikon bagikan ada di sebelah lonceng (Windows: juga di menu **Bantuan**).
+
+- **Kirim aplikasinya (.apk)** (HP): mengirim APK yang sedang terpasang lewat Quick Share, Bluetooth, WhatsApp, dan lain-lain. Isinya sama persis, jadi teman bisa menerima update seperti biasa. Salinannya dihapus otomatis setelah sehari.
+- **Kirim link unduhan**: link yang selalu mengunduh versi terbaru.
+  - Android: https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta.apk
+  - Windows: https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta-Setup.msi
+
+Login, file, dan pengaturan pengguna tidak ikut terkirim. Setiap rilis menyertakan salinan bernama tetap itu; fitur update tetap memakai berkas yang bernomor versi.
+
 ## Notifikasi & pengumuman (`meta/info.json`)
 
 Lonceng di pojok kanan atas aplikasi membaca dua alamat, paling sering sekali tiap 6 jam (atau saat **Periksa sekarang** ditekan):

@@ -70,6 +70,7 @@ class StandarViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch(Dispatchers.IO) {
             publish()
+            runCatching { Bagikan.clean(app) }
             runCatching { notifications.refresh() } // at most every 6 hours
             publish(takeImportant = true)
         }

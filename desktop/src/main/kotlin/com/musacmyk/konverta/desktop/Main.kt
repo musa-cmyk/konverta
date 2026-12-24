@@ -63,7 +63,9 @@ import com.musacmyk.konverta.desktop.engine.Kind
 import com.musacmyk.konverta.convert.KONVERTA
 import com.musacmyk.konverta.desktop.standar.APP_VERSION
 import com.musacmyk.konverta.desktop.standar.AboutSheet
+import com.musacmyk.konverta.desktop.standar.BagikanSheet
 import com.musacmyk.konverta.desktop.standar.BellButton
+import com.musacmyk.konverta.desktop.standar.ShareButton
 import com.musacmyk.konverta.desktop.standar.WINDOWS_COMPONENTS
 import com.musacmyk.konverta.desktop.standar.DonateSheet
 import com.musacmyk.konverta.desktop.standar.DonationAskDialog
@@ -246,6 +248,7 @@ fun main() = application {
                 Item("Notifikasi", onClick = { standar.panel = Panel.BELL })
                 Item("Periksa pembaruan", onClick = { standar.checkNow(); standar.panel = Panel.BELL })
                 Separator()
+                Item("Bagikan aplikasi", onClick = { standar.panel = Panel.SHARE })
                 Item("☕ Dukung Pengembang", onClick = { standar.panel = Panel.DONATE })
                 Item("Tentang Konverta", onClick = { standar.panel = Panel.ABOUT })
             }
@@ -306,6 +309,7 @@ fun App(model: AppModel, standar: StandarModel, popups: Boolean = true, onPick: 
     val ui by standar.state.collectAsState()
     when (standar.panel) {
         Panel.BELL -> NotificationsSheet(ui, onCheck = standar::checkNow, onClose = { standar.panel = null; standar.markAllRead() })
+        Panel.SHARE -> BagikanSheet(onClose = { standar.panel = null })
         Panel.DONATE -> DonateSheet(ui.donation, onClose = { standar.panel = null })
         Panel.ABOUT -> AboutSheet(
             app = KONVERTA, version = APP_VERSION, components = WINDOWS_COMPONENTS,
@@ -337,7 +341,7 @@ fun App(model: AppModel, standar: StandarModel, popups: Boolean = true, onPick: 
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item { Header(ui.unread) { standar.panel = Panel.BELL } }
+                item { Header(ui.unread, onBell = { standar.panel = Panel.BELL }, onShare = { standar.panel = Panel.SHARE }) }
                 if (state.files.isEmpty()) {
                     item { DropCard(state.dragging, onPick) }
                 } else {
@@ -377,11 +381,12 @@ fun App(model: AppModel, standar: StandarModel, popups: Boolean = true, onPick: 
 }
 
 @Composable
-private fun Header(unread: Int, onBell: () -> Unit) {
+private fun Header(unread: Int, onBell: () -> Unit, onShare: () -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Konverta", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            ShareButton(onShare)
             BellButton(unread, onBell)
         }
         Text(KONVERTA.byline, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))

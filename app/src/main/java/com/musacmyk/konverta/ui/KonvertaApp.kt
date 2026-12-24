@@ -55,11 +55,13 @@ import com.musacmyk.konverta.MainViewModel
 import com.musacmyk.konverta.convert.KONVERTA
 import com.musacmyk.konverta.standar.ANDROID_COMPONENTS
 import com.musacmyk.konverta.standar.AboutSheet
+import com.musacmyk.konverta.standar.BagikanSheet
 import com.musacmyk.konverta.standar.BellButton
 import com.musacmyk.konverta.standar.DonateSheet
 import com.musacmyk.konverta.standar.DonationAskDialog
 import com.musacmyk.konverta.standar.ImportantDialog
 import com.musacmyk.konverta.standar.NotificationsSheet
+import com.musacmyk.konverta.standar.ShareButton
 import com.musacmyk.konverta.standar.StandarViewModel
 import com.musacmyk.konverta.convert.MediaConvert
 import com.musacmyk.konverta.convert.OutputStore
@@ -80,6 +82,8 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
     if (popups) ui.important?.let { ImportantDialog(it, onClose = standar::dismissImportant) }
     var showDonate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
+    if (showShare) BagikanSheet(standar.version, onClose = { showShare = false })
     if (showDonate) DonateSheet(ui.donation, onClose = { showDonate = false })
     if (showAbout) {
         AboutSheet(
@@ -129,7 +133,7 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item { Header(unread = ui.unread, onBell = { showBell = true }) }
+            item { Header(unread = ui.unread, onBell = { showBell = true }, onShare = { showShare = true }) }
 
             if (state.files.isEmpty()) {
                 item { PickCard(onPickFiles, onCamera) }
@@ -207,7 +211,7 @@ fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () ->
 }
 
 @Composable
-private fun Header(unread: Int, onBell: () -> Unit) {
+private fun Header(unread: Int, onBell: () -> Unit, onShare: () -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -217,6 +221,7 @@ private fun Header(unread: Int, onBell: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
+            ShareButton(onShare)
             BellButton(unread, onBell)
         }
         Text(KONVERTA.byline, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))

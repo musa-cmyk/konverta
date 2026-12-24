@@ -73,7 +73,12 @@ jobs:
           name: Konverta-APK
           path: out/*.apk
 
-      # The newest APK on the Releases page, easy to download straight from a phone.
+      # Fixed name, so "Bagikan aplikasi > Kirim link" always leads to the newest APK (AppIdentity.apkLink).
+      - name: Fixed name
+        run: cp out/Konverta-${{ env.APP_VERSION }}.apk out/Konverta.apk
+
+      # The newest APK on the Releases page. It becomes "latest" only once the Windows files are there too (job below),
+      # otherwise the fixed installer link would lead nowhere for a few minutes at every release.
       - name: Publish to Releases
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -85,7 +90,7 @@ jobs:
             Windows: Konverta-Setup-*.msi (installer) atau Konverta-Windows-Portable-*.zip (tanpa instal, ekstrak lalu jalankan Konverta.exe).
             Aplikasi memberi tahu versi baru lewat ikon lonceng.
             Commit ${{ github.sha }}.
-          make_latest: true
+          make_latest: "false"
           files: out/*.apk
 
   windows:
@@ -154,9 +159,15 @@ jobs:
           name: Konverta-Windows
           path: out/*
 
+      # Fixed name for "Bagikan aplikasi" on Windows (AppIdentity.installerLink).
+      - name: Fixed name
+        shell: bash
+        run: cp "out/Konverta-Setup-$APP_VERSION.msi" out/Konverta-Setup.msi
+
       - name: Publish to Releases
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
+          make_latest: true
           files: out/*

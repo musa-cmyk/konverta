@@ -69,11 +69,18 @@ object Feed {
         )
     }
 
-    /** The file to download for this platform: .apk on Android; .msi, else .exe, on Windows. */
+    /**
+     * The file to download for this platform: .apk on Android; .msi, else .exe, on Windows. A release also holds copies
+     * under a fixed name for "Bagikan aplikasi"; an update takes the file that carries the release's own version.
+     */
     fun assetFor(release: Release, platform: Platform): ReleaseAsset? = when (platform) {
-        Platform.ANDROID -> release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
-        Platform.WINDOWS -> release.assets.firstOrNull { it.name.endsWith(".msi", ignoreCase = true) }
-            ?: release.assets.firstOrNull { it.name.endsWith(".exe", ignoreCase = true) }
+        Platform.ANDROID -> pick(release, ".apk")
+        Platform.WINDOWS -> pick(release, ".msi") ?: pick(release, ".exe")
+    }
+
+    private fun pick(release: Release, ending: String): ReleaseAsset? {
+        val fitting = release.assets.filter { it.name.endsWith(ending, ignoreCase = true) }
+        return fitting.firstOrNull { release.version in it.name } ?: fitting.firstOrNull()
     }
 
     /** True when [version] lies inside the announcement's minVersion..maxVersion (each optional). */
