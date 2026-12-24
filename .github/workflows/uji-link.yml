@@ -1,0 +1,19 @@
+name: Uji link unduhan
+on:
+  push:
+    branches: [ uji-link ]
+permissions: {}
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          B=https://github.com/musa-cmyk/konverta/releases/latest/download
+          for f in Konverta.apk Konverta-Setup.msi; do
+            curl -sSL -D h.txt -o "$f" -w "CEK $f http=%{http_code} ukuran=%{size_download}\n" "$B/$f"
+            echo "CEK $(sha256sum "$f")"
+            echo "CEK $(grep -i 'content-disposition' h.txt | tr -d '\r')"
+          done
+          T="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          echo "CEK $("$T/aapt2" dump badging Konverta.apk | head -1)"
+          echo "CEK $("$T/apksigner" verify --print-certs Konverta.apk | grep -m1 -i 'SHA-256')"
