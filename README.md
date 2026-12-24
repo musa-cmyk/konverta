@@ -1,147 +1,205 @@
+<p align="center"><img src="docs/gambar/banner.webp" width="100%" alt="Konverta di Windows dan di HP Android"></p>
+
+<p align="center">
+  <a href="https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta.apk"><img src="docs/gambar/tombol-android.webp" height="62" alt="Unduh untuk Android"></a>
+  &nbsp;
+  <a href="https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta-Setup.msi"><img src="docs/gambar/tombol-windows.webp" height="62" alt="Unduh untuk Windows"></a>
+</p>
+
 # Konverta
 
-Aplikasi Android untuk mengubah format file langsung di HP, tanpa internet dan tanpa unggah ke mana pun.
-Konsepnya meniru [Filee](https://github.com/KnifeLemon/Filee) (MIT): pilih file, lalu ketuk format di **donat** yang muncul.
+Ubah format video, audio, foto, dan PDF, atau jadikan foto dokumen sebagai scan yang rapi. Semua file diproses di perangkatmu dan tidak pernah diunggah. Gratis, tanpa iklan, dan open source.
+
+Dibuat oleh **musa-cmyk · Ruang Digital** · [Dukung pengembangan](https://saweria.co/pixeldev) · [Lisensi GPL-3.0-or-later + NOTICE](#lisensi)
+
+## Cara pakai
+
+<p align="center">
+  <img src="docs/gambar/hp-1-pilih.webp" width="160" alt="Langkah 1: layar utama dengan tombol Pilih file dan Scan kamera">
+  <img src="docs/gambar/hp-2-format.webp" width="160" alt="Langkah 2: donat berisi pilihan format untuk sebuah foto">
+  <img src="docs/gambar/hp-3-atur.webp" width="160" alt="Langkah 3: layar Atur scan dengan pilihan filter, kertas, dan kualitas">
+  <img src="docs/gambar/hp-4-hasil.webp" width="160" alt="Langkah 4: PDF hasil scan siap dibuka atau dibagikan">
+</p>
+
+1. **Pilih file**, atau tekan **Bagikan → Konverta** dari Galeri atau WhatsApp.
+2. **Ketuk format** di donat. Pilihannya menyesuaikan jenis file.
+3. **Atur hasilnya** kalau memilih Scan. Format lain langsung diproses.
+4. **Buka hasilnya**, atau bagikan. File tersimpan di **Download/Konverta**.
+
+## Tampilan lain
+
+<p align="center">
+  <img src="docs/gambar/hp-sudut.webp" width="160" alt="Empat titik di sudut kertas yang bisa digeser">
+  <img src="docs/gambar/hp-potong.webp" width="160" alt="Penggeser untuk mengambil sebagian video">
+  <img src="docs/gambar/hp-gelap.webp" width="160" alt="Konverta dengan tema gelap">
+</p>
+
+Kertas yang miring diluruskan otomatis, dan sudutnya bisa digeser sendiri. Video dan audio bisa dipotong sebelum diubah. Tema mengikuti pengaturan HP.
+
+### Di Windows
+
+<p align="center">
+  <img src="docs/gambar/windows-terang.webp" width="330" alt="Atur scan di Windows, tema terang">
+  <img src="docs/gambar/windows-gelap.webp" width="330" alt="Pilihan format video di Windows, tema gelap">
+</p>
+
+<sub>Layar diambil dari Konverta 1.1.41 yang berjalan. Lembar "Menanam Kangkung" dan videonya adalah contoh buatan sendiri.</sub>
 
 ## Fitur
 
-| Dari | Ke |
+| Dari | Menjadi |
 |---|---|
-| **Video** (MP4, MOV, MKV, WEBM, 3GP, …) | MP3 (192 / 320 / 128 kbps), M4A, MP4 (H.264), MP4 720p, Kompres (720p ±1,5 Mbps), WhatsApp (±15 MB), Bisu (tanpa suara), GIF |
-| **Audio** (MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, AMR, …) | MP3 (192 / 320 / 128 kbps), M4A |
-| **Foto** (JPG, PNG, WEBP, HEIC, GIF, BMP, AVIF\*) | JPG, PNG, WEBP, HEIC\*\*, Kecilkan (1920 px), PDF (semua foto digabung jadi satu PDF), **Scan** dokumen (tepi kertas dicari otomatis, diluruskan, bayangan dihapus; PDF atau JPG) |
-| **PDF** | DOCX (teks bisa diedit; halaman scan jadi gambar), TXT, PNG/JPG per halaman, Gabung (2+ PDF), Pisah per halaman, Kompres |
-| **TXT** | PDF (A4), DOCX |
+| **Video** | MP3, M4A, MP4, MP4 720p, versi kecil, versi untuk WhatsApp (sekitar 15 MB), video tanpa suara, GIF |
+| **Audio** | MP3, M4A |
+| **Foto** | JPG, PNG, WEBP, HEIC, ukuran lebih kecil, PDF, scan dokumen, teks atau DOCX dari tulisan di foto |
+| **PDF** | DOCX, TXT, gambar per halaman, gabung, pisah, kompres |
+| **TXT** | PDF, DOCX |
 | **DOCX** | PDF atau TXT (teksnya saja, tanpa gambar dan format) |
 
-**OCR (tulisan dari scan/foto)**: PDF → DOCX/TXT otomatis membaca halaman hasil scan dengan Tesseract (offline),
-dan foto punya irisan **Teks (OCR)** dan **DOCX (OCR)**. Bahasa: Arab, Indonesia, Inggris; dipilih otomatis dari
-halaman pertama. Hasil OCR perlu dicek ulang (harakat, angka, dan simbol seperti ﷺ sering keliru).
+| | HP Android | Windows |
+|---|---|---|
+| Semua perubahan format di atas | Ada | Ada, kecuali simpan ke HEIC |
+| Banyak file sekaligus | Ada | Ada |
+| Potong video dan audio | Ada | Ada |
+| Scan dokumen dari foto | Ada | Ada |
+| Kamera scan dengan jepret otomatis | Ada | Belum |
+| Baca tulisan dari gambar (Arab, Indonesia, Inggris) | Ada | Ada |
+| Tema terang dan gelap | Ada | Ada |
+| Bagikan aplikasi ke teman | APK atau link | Link |
+| Pemberitahuan versi baru | Ada | Ada |
 
-**Potong dulu**: untuk satu file video/audio, geser rentang waktu sebelum mengetuk format. Berlaku untuk MP3, M4A, MP4, 720p, Kompres, WhatsApp, Bisu, dan GIF (GIF tanpa potong = 15 detik pertama; dengan potong maks. 30 detik).
+<details>
+<summary><b>Rincian format dan batasannya</b></summary>
 
-\* HEIC/AVIF terbaca di Android 9+ (AVIF di Android 12+).
-\*\* Simpan HEIC butuh Android 9+ dan HP yang punya encoder HEVC.
+- **Video yang terbaca:** MP4, MOV, MKV, WEBM, 3GP, dan lainnya. **Audio:** MP3, M4A, AAC, WAV, FLAC, OGG, OPUS, AMR, dan lainnya. **Foto:** JPG, PNG, WEBP, HEIC, GIF, BMP, AVIF.
+- **MP3** tersedia dalam 192, 320, dan 128 kbps. **Kompres** menghasilkan video 720p sekitar 1,5 Mbps.
+- **Potong dulu** berlaku untuk MP3, M4A, MP4, 720p, Kompres, WhatsApp, Bisu, dan GIF. Tanpa dipotong, GIF mengambil 15 detik pertama; dengan dipotong, paling lama 30 detik.
+- **HEIC dan AVIF** terbaca di Android 9 ke atas (AVIF di Android 12 ke atas). Menyimpan HEIC butuh Android 9 ke atas dan HP yang punya encoder HEVC.
+- **OCR** (membaca tulisan dari gambar) bekerja tanpa internet memakai Tesseract, dan bahasanya dipilih otomatis dari halaman pertama. PDF hasil scan juga dibaca saat diubah ke DOCX atau TXT. Periksa ulang hasilnya: harakat, angka, dan simbol seperti ﷺ sering keliru.
 
-- Buka file lewat tombol **Pilih file**, atau dari Galeri / File Manager / WhatsApp: **Bagikan → Konverta** (bisa banyak file sekaligus).
-- Hasil disimpan di **Download/Konverta**, dan bisa langsung dibuka atau dibagikan dari aplikasi.
-- Minimal Android 8.0.
+</details>
 
-### Scan dokumen
+<details>
+<summary><b>Rincian scan dokumen</b></summary>
 
-Pilih foto lalu ketuk **Scan**, atau di HP ketuk **📷 Scan kamera**. Layar *Atur scan* menampilkan hasilnya sebelum disimpan:
+Pilih foto lalu ketuk **Scan**, atau di HP ketuk **Scan kamera**. Layar *Atur scan* menampilkan hasilnya sebelum disimpan sebagai PDF atau JPG.
 
-- **Atur sudut:** geser 4 titik ke sudut kertas (ada kaca pembesar), dan putar kiri/kanan.
-- **Filter:** Asli, Warna bersih, Hitam-putih, Abu-abu, ditampilkan berdampingan.
-- **Kertas:** ukuran asli, A4, atau F4/Folio (215 × 330 mm). **Kualitas:** kecil, sedang, tinggi.
-- **Teks PDF bisa dicari & disalin:** hasil OCR (Arab, Indonesia, Inggris) ditaruh sebagai teks tak terlihat di atas gambar.
-- Banyak halaman: tambah, hapus, dan ubah urutan.
+- **Atur sudut:** geser 4 titik ke sudut kertas dengan bantuan kaca pembesar, dan putar kiri atau kanan. Tepi kertas paling mudah dikenali di atas alas yang lebih gelap.
+- **Filter:** Asli, Warna bersih, Hitam-putih, dan Abu-abu, ditampilkan berdampingan.
+- **Kertas:** ukuran asli, A4, atau F4/Folio (215 × 330 mm). **Kualitas:** kecil, sedang, atau tinggi.
+- **Teks PDF bisa dicari dan disalin:** hasil OCR ditaruh sebagai teks tak terlihat di atas gambar.
+- **Banyak halaman:** tambah, hapus, dan ubah urutannya.
+- **Kamera Konverta (HP)** menyorot tepi kertas langsung dan memotret sendiri saat kertas diam. Jepret otomatis bisa dimatikan. Kamera butuh izin; fotonya tidak pernah diunggah.
 
-**Kamera Konverta (HP)** menyorot tepi kertas langsung dan memotret sendiri saat kertas diam (bisa dimatikan). Butuh izin kamera; foto tidak pernah diunggah.
+</details>
 
-## Konverta untuk Windows
+## Memasang di HP
 
-Folder `desktop/` berisi versi Windows dengan donat dan fitur yang sama (kecuali simpan ke HEIC). File bisa diseret
-ke jendela, dan hasil disimpan **di sebelah file asli**. Video dan audio memakai FFmpeg yang ikut di dalam aplikasi,
-jadi tetap jalan tanpa internet.
+1. Ketuk tombol **Unduh untuk Android** di atas. Butuh Android 8 ke atas.
+2. Buka file APK-nya, lalu izinkan **Instal dari sumber ini**.
+3. Versi berikutnya diberitahukan lewat ikon lonceng, dan bisa langsung dipasang di atas versi lama.
 
-Unduh dari **[Releases → Latest](https://github.com/musa-cmyk/konverta/releases/latest)**:
-- `Konverta-Setup-<nomor>.msi`: installer (tanpa hak admin, ada di menu Start).
-- `Konverta-Windows-Portable-<nomor>.zip`: ekstrak, lalu jalankan `Konverta.exe`.
+> Pindah dari versi 1.1.23 ke bawah perlu menghapus aplikasi lama sekali, karena versi itu masih memakai tanda tangan yang berbeda.
 
-Windows SmartScreen bisa memperingatkan karena installer belum ditandatangani: pilih **More info → Run anyway**.
+## Memasang di Windows
 
-Build sendiri di Windows: `gradlew :desktop:packageMsi` (taruh `ffmpeg.exe` di `desktop/resources/windows/` dulu),
-atau jalankan langsung dengan `gradlew :desktop:run` (memakai FFmpeg dari PATH).
+1. Klik tombol **Unduh untuk Windows** di atas, lalu jalankan installer-nya. Tidak perlu hak admin.
+2. Kalau Windows memperingatkan, pilih **More info → Run anyway**. Peringatan muncul karena installer belum bersertifikat.
+3. Buka **Konverta** dari menu Start, lalu seret file ke jendelanya. Hasil disimpan di sebelah file aslinya.
 
-## Cara mendapatkan APK
+Tidak ingin memasang? Ambil `Konverta-Windows-Portable-….zip` di [Releases](https://github.com/musa-cmyk/konverta/releases/latest), ekstrak, lalu jalankan `Konverta.exe`.
 
-### Paling mudah
+## Membagikan ke teman
 
-Buka **[Releases → Latest](https://github.com/musa-cmyk/konverta/releases/latest)** dari HP, unduh file `.apk`, lalu pasang. Setelah terpasang, versi baru diberitahukan lewat ikon lonceng di aplikasi.
+Ketuk ikon bagikan di sebelah lonceng (di Windows juga ada di menu **Bantuan**).
 
-Versi baru bisa langsung dipasang di atas versi lama (tanpa uninstall), karena setiap rilis ditandatangani dengan kunci yang sama. Pengecualian: versi 1.1.23 ke bawah masih memakai kunci acak, jadi pindah dari versi itu perlu uninstall sekali.
+- **Kirim aplikasinya (.apk):** mengirim aplikasi yang terpasang di HP lewat Quick Share, Bluetooth, atau WhatsApp. Temanmu tetap bisa menerima versi baru seperti biasa.
+- **Kirim link unduhan:** link yang selalu mengunduh versi terbaru.
 
-> Untuk fork/build sendiri: isi secret `KONVERTA_KEYSTORE_BASE64` (file .p12 dalam base64) dan `KONVERTA_KEYSTORE_PASSWORD` di Settings → Secrets → Actions. Tanpa itu, APK memakai kunci debug dan hanya bisa dipasang baru.
+Login, file, dan pengaturanmu tidak ikut terkirim.
 
-### Lewat GitHub (build sendiri, tanpa install apa pun di komputer)
+## Dukung Proyek Ini
 
-1. Buat repository baru di GitHub, lalu unggah seluruh isi folder ini (termasuk folder `.github`).
-2. Buka tab **Actions**. Workflow **Build APK** jalan otomatis (±8–12 menit).
-3. Setelah selesai (centang hijau), APK muncul di halaman **Releases**. File ZIP-nya juga ada di bagian *Artifacts* run tersebut.
-4. Kirim APK ke HP, buka, lalu izinkan *Instal aplikasi tidak dikenal* bila diminta.
+Konverta gratis dan semua fiturnya terbuka untuk semua orang. Kalau aplikasi ini membantu, kamu bisa mentraktir kopi pengembangnya lewat **[Saweria](https://saweria.co/pixeldev)** (QRIS, e-wallet, atau transfer).
 
-### Lewat Android Studio
+Donasi tidak membuka fitur apa pun. Aplikasi hanya bertanya setelah 10 konversi berhasil, dan pertanyaan itu bisa dimatikan dengan **Jangan tampilkan lagi**.
 
-1. Buka folder ini di Android Studio (Ladybug atau lebih baru).
-2. Biarkan Gradle sync selesai. NDK dan CMake akan diunduh otomatis bila belum ada.
-3. Pilih **Build → Build App Bundle(s) / APK(s) → Build APK(s)**, atau tekan ▶ dengan HP tersambung lewat USB.
+## Untuk pengembang
 
-Dari terminal: `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
+<details>
+<summary><b>Cara kerja</b></summary>
 
-> APK rilis ditandatangani dengan *debug key* supaya bisa langsung dipasang. Setiap mesin build punya debug key sendiri,
-> jadi untuk memperbarui dari APK hasil build mesin lain, aplikasi lama perlu dihapus dulu.
-> Untuk Play Store, buat keystore sendiri dan ganti `signingConfig` di `app/build.gradle.kts`.
+- **MP3 (HP):** suara dibaca dengan MediaCodec bawaan Android, lalu ditulis dengan [LAME](https://lame.sourceforge.io/) 3.99.5 yang ikut dikompilasi dari `app/src/main/cpp/lame`.
+- **M4A, MP4, 720p, Kompres (HP):** [Media3 Transformer](https://developer.android.com/media/media3/transformer) memakai encoder bawaan HP.
+- **Video dan audio (Windows):** FFmpeg yang ikut di dalam aplikasi, jadi tetap jalan tanpa internet.
+- **GIF (HP):** frame diambil dengan MediaMetadataRetriever, lalu ditulis oleh `GifEncoder.java`.
+- **Foto (HP):** ImageDecoder atau BitmapFactory, dan HeifWriter untuk HEIC.
+- **PDF:** PdfRenderer dan [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) di HP, Apache PDFBox di Windows. File DOCX ditulis oleh `DocxWriter.java` dan dibaca oleh `DocxText.java`.
+- **Scan:** `DocScanner.kt` mencari kertas, meluruskan, dan membersihkannya; `ScanPdf.kt` menulis PDF dengan lapisan teks. Keduanya dipakai bersama oleh HP dan Windows.
+- **OCR:** Tesseract, dengan model Arab, Indonesia, dan Inggris di dalam aplikasi.
 
-## Cara kerja
+</details>
 
-- **MP3**: suara di-*decode* dengan MediaCodec bawaan Android, lalu di-*encode* dengan [LAME](https://lame.sourceforge.io/) 3.99.5
-  yang ikut dikompilasi dari `app/src/main/cpp/lame` (Android tidak punya encoder MP3 sendiri).
-- **M4A, MP4, 720p, Kompres**: [Media3 Transformer](https://developer.android.com/media/media3/transformer) memakai encoder hardware HP.
-- **GIF**: frame diambil dengan MediaMetadataRetriever, lalu ditulis oleh `GifEncoder.java` (palet 256 warna per frame, median cut).
-- **Foto**: ImageDecoder / BitmapFactory, HeifWriter untuk HEIC, PdfDocument untuk PDF.
-- **PDF → gambar**: PdfRenderer bawaan Android.
-- **PDF → DOCX/TXT, gabung, pisah, kompres**: [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) (Apache 2.0); file DOCX ditulis oleh `DocxWriter.java`.
-- **DOCX**: teks dibaca dari `word/document.xml` oleh `DocxText.java`.
-
-## Struktur
+<details>
+<summary><b>Struktur folder</b></summary>
 
 ```
-core/                  kode bersama HP + Windows: penyusun teks PDF (Arab), DOCX, GIF
+app/                   aplikasi Android
+  src/main/cpp/        LAME + pembungkus JNI
+  src/main/java/…/     MainActivity, MainViewModel, model/, convert/, standar/, ui/
 desktop/               Konverta untuk Windows (Compose Desktop, FFmpeg, PDFBox)
-app/src/main/
-  cpp/                 LAME + pembungkus JNI (mp3enc.c, mp3_jni.c, CMakeLists.txt)
-  java/com/musacmyk/konverta/
-    MainActivity.kt    pintu masuk, menerima "Bagikan"
-    MainViewModel.kt   status dan antrean konversi
-    model/Formats.kt   jenis file dan daftar irisan donat
-    convert/           semua konverter + penyimpanan ke Download
-    ui/                tampilan Compose, donat, tema
-.github/workflows/build-apk.yml   build APK otomatis
+core/                  kode bersama: scan, penyusun teks PDF (Arab), DOCX, GIF
+scanui/                tampilan bersama: pembuka beranimasi dan layar Atur scan
+standar/               modul bersama: lonceng, update, donasi, identitas aplikasi
+meta/info.json         pengumuman yang tampil di lonceng
+uji/                   uji dan pemotret layar di emulator Android dan Windows
+docs/gambar/           gambar README dan perangkainya
 ```
 
 Menambah format: tambahkan entri di `Action` (`model/Formats.kt`), lalu tangani di `Converters.convertOne`.
 
-## Dukung Proyek Ini
+</details>
 
-Konverta gratis, tanpa iklan, dan semua fiturnya terbuka untuk semua orang. Kalau aplikasi ini membantu, kamu bisa mentraktir kopi pengembangnya:
+<details>
+<summary><b>Build sendiri</b></summary>
 
-- **Saweria:** https://saweria.co/pixeldev (bisa QRIS, e-wallet, transfer)
-- Di aplikasi: **☕ Dukung Pengembang** di bagian bawah layar utama (Windows: menu **Bantuan**).
+Setiap perubahan kode di `main` memicu GitHub Actions untuk menguji, membangun APK dan installer Windows, lalu menerbitkannya di Releases. Perubahan di `README.md`, `docs/`, dan `uji/` saja tidak menerbitkan versi baru.
 
-Donasi tidak membuka fitur apa pun; tidak berdonasi pun semuanya tetap jalan. Aplikasi hanya bertanya sekali, setelah 10 konversi berhasil, dan bisa dimatikan dengan "Jangan tampilkan lagi".
+**Lewat GitHub:** fork repo ini, lalu buka tab **Actions**. Isi dua secret berikut di Settings → Secrets → Actions, karena tanpa itu rilis di `main` dihentikan:
 
-## Bagikan aplikasi
+- `KONVERTA_KEYSTORE_BASE64`: file kunci `.p12` dalam bentuk base64.
+- `KONVERTA_KEYSTORE_PASSWORD`: kata sandi kunci itu.
 
-Ikon bagikan ada di sebelah lonceng (Windows: juga di menu **Bantuan**).
+**Android di komputer:** buka folder ini di Android Studio, atau jalankan `./gradlew :app:assembleRelease`. Hasilnya di `app/build/outputs/apk/release/app-release.apk`. Tanpa kunci di atas, APK memakai kunci debug komputermu, jadi tidak bisa dipasang di atas versi resmi.
 
-- **Kirim aplikasinya (.apk)** (HP): mengirim APK yang sedang terpasang lewat Quick Share, Bluetooth, WhatsApp, dan lain-lain. Isinya sama persis, jadi teman bisa menerima update seperti biasa. Salinannya dihapus otomatis setelah sehari.
-- **Kirim link unduhan**: link yang selalu mengunduh versi terbaru.
-  - Android: https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta.apk
-  - Windows: https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta-Setup.msi
+**Windows:** taruh `ffmpeg.exe` di `desktop/resources/windows/`, lalu jalankan `gradlew :desktop:packageMsi`. Untuk mencoba langsung: `gradlew :desktop:run` (memakai FFmpeg dari PATH).
 
-Login, file, dan pengaturan pengguna tidak ikut terkirim. Setiap rilis menyertakan salinan bernama tetap itu; fitur update tetap memakai berkas yang bernomor versi.
+</details>
 
-## Notifikasi & pengumuman (`meta/info.json`)
+<details>
+<summary><b>Memperbarui gambar di README</b></summary>
 
-Lonceng di pojok kanan atas aplikasi membaca dua alamat, paling sering sekali tiap 6 jam (atau saat **Periksa sekarang** ditekan):
+Lakukan ini setiap kali tampilan aplikasi berubah, setelah versinya dirilis.
 
-1. `https://raw.githubusercontent.com/musa-cmyk/konverta/main/meta/info.json` untuk pengumuman,
-2. rilis terbaru di GitHub Releases, untuk pemberitahuan **Update tersedia**.
+1. Di tab Actions, jalankan **Potret layar untuk README**. Workflow ini memotret rilis terbaru di emulator Android dan di Windows, dengan bahan contoh dari `uji/contoh`.
+2. Unduh kedua hasilnya (`potret-hp` dan `potret-windows`) ke satu folder.
+3. Jalankan `python3 docs/gambar/susun.py <folder>`, periksa gambarnya, lalu commit.
 
-Tidak ada pelacakan atau data yang dikirim. Kalau sedang offline, aplikasi diam saja dan memakai salinan terakhir.
+Kalau susunan donat berubah, sesuaikan letak irisan Scan di bagian `env` pada `.github/workflows/potret.yml`.
 
-Cara menulis pengumuman: edit `meta/info.json` di branch `main`, lalu commit. Contoh:
+</details>
+
+<details>
+<summary><b>Lonceng: pengumuman dan pemberitahuan versi baru</b></summary>
+
+Aplikasi membaca dua alamat, paling sering sekali tiap 6 jam (atau saat **Periksa sekarang** ditekan):
+
+1. [`meta/info.json`](meta/info.json) di branch `main`, untuk pengumuman.
+2. Rilis terbaru di GitHub Releases, untuk pemberitahuan **Update tersedia**.
+
+Tidak ada pelacakan atau data yang dikirim. Saat offline, aplikasi memakai salinan terakhir.
+
+Untuk menulis pengumuman, edit `meta/info.json` lalu commit ke `main`. Contoh:
 
 ```json
 {
@@ -163,32 +221,48 @@ Cara menulis pengumuman: edit `meta/info.json` di branch `main`, lalu commit. Co
     "saweria": "https://saweria.co/pixeldev",
     "trakteer": "",
     "github": "",
-    "message": "Aplikasi ini gratis, tanpa iklan, dan open source. Kalau terbantu, traktir kopi pengembangnya 🙏"
+    "message": "Aplikasi ini gratis, tanpa iklan, dan open source. Kalau terbantu, traktir kopi pengembangnya"
   }
 }
 ```
 
-- `id` harus unik dan jangan diubah setelah terbit (dipakai untuk status "sudah dibaca"). Format tanggal di depan memudahkan.
-- `type`: `info` (biasa), `update`, atau `penting` (muncul sekali sebagai dialog saat aplikasi dibuka).
-- `pinned: true` menaruhnya paling atas.
-- `minVersion` / `maxVersion` (boleh kosong) membatasi versi aplikasi yang melihatnya, misalnya peringatan khusus pengguna versi lama.
-- `url` (boleh kosong) memunculkan tombol **Buka**.
-- `trakteer` / `github` yang diisi memunculkan tombol tambahannya di layar donasi.
+| Kolom | Keterangan |
+|---|---|
+| `id` | Unik dan jangan diubah setelah terbit, karena dipakai untuk status "sudah dibaca" |
+| `type` | `info`, `update`, atau `penting` (muncul sekali sebagai dialog) |
+| `url` | Boleh kosong; memunculkan tombol **Buka** |
+| `pinned` | `true` menaruhnya paling atas |
+| `minVersion`, `maxVersion` | Boleh kosong; membatasi versi aplikasi yang melihatnya |
+| `trakteer`, `github` | Kalau diisi, tombolnya muncul di layar donasi |
 
-Pemberitahuan update muncul otomatis saat ada rilis baru bertag `vX.Y.Z` yang lebih tinggi dari versi terpasang. Isi catatan rilis menjadi changelog-nya, dan tombolnya langsung mengunduh `.apk` (HP) atau `.msi` (Windows). Update tidak pernah dipaksa.
+Pemberitahuan versi baru muncul saat ada rilis bertag `vX.Y.Z` yang lebih tinggi dari versi terpasang. Tombolnya mengunduh berkas yang bernomor versi. Update tidak pernah dipaksa.
+
+Setiap rilis juga berisi salinan bernama tetap untuk dibagikan: [Konverta.apk](https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta.apk) dan [Konverta-Setup.msi](https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta-Setup.msi).
+
+</details>
 
 ## Lisensi
 
-Sejak versi 1.1, Konverta dirilis di bawah **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. Lihat [`LICENSE`](LICENSE).
+Konverta berlisensi **GNU General Public License v3.0 or later (GPL-3.0-or-later)**, lihat [LICENSE](LICENSE), dengan satu **ketentuan tambahan pasal 7(b)** di [NOTICE](NOTICE): setiap salinan atau karya turunan wajib tetap menampilkan atribusi **"Dibuat oleh musa-cmyk · Ruang Digital"** beserta tautan ke https://github.com/musa-cmyk/konverta di layar **Tentang** aplikasi.
 
-Ada satu ketentuan tambahan menurut GPL-3.0 pasal 7(b), tertulis di [`NOTICE`](NOTICE): setiap salinan atau turunan wajib tetap menampilkan atribusi **"Dibuat oleh musa-cmyk · Ruang Digital"** beserta tautan ke https://github.com/musa-cmyk/konverta di layar **Tentang** aplikasi. Atribusi ini hanya tampil di aplikasi; file hasil konversi tidak pernah diberi watermark.
+Atribusi ini hanya tampil di aplikasi. File hasil konversi tidak pernah diberi watermark.
 
-Rilis sebelumnya (tag `build-1` sampai `build-15`) tetap berlisensi MIT seperti saat dirilis. Perubahan lisensi hanya berlaku untuk versi 1.1 ke atas.
+Lisensi ini berlaku sejak versi 1.1. Rilis sebelumnya (tag `build-1` sampai `build-15`) tetap berlisensi MIT seperti saat dirilis.
 
-Komponen pihak ketiga (semuanya kompatibel dengan GPL-3.0, rincian di `NOTICE`):
+<details>
+<summary><b>Komponen pihak ketiga</b></summary>
 
-- LAME (`app/src/main/cpp/lame`): LGPL 2. Lihat `app/src/main/cpp/lame/COPYING`. LAME dibangun sebagai library terpisah (`libmp3lame.so`).
-- FFmpeg (versi Windows): build GPL dari [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), dijalankan sebagai program terpisah. Kode sumber: https://github.com/FFmpeg/FFmpeg.
-- PdfBox-Android, Apache PDFBox, Tesseract, Tesseract4Android, Tess4J, model tessdata_fast, AndroidX, Compose, Media3: Apache License 2.0.
-- TwelveMonkeys ImageIO: BSD-3-Clause.
-- Konsep dan desain donat terinspirasi Filee © Myeonggu Kim (KnifeLemon), MIT. Konverta bukan aplikasi resmi Filee.
+Semuanya kompatibel dengan GPL-3.0. Rincian lengkap ada di [NOTICE](NOTICE).
+
+| Komponen | Lisensi | Keterangan |
+|---|---|---|
+| LAME | LGPL 2 | Sumbernya di `app/src/main/cpp/lame` (lihat `COPYING`), dibangun terpisah sebagai `libmp3lame.so` |
+| FFmpeg | GPL | Versi Windows, dari [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), dijalankan sebagai program terpisah. Kode sumber: https://github.com/FFmpeg/FFmpeg |
+| PdfBox-Android, Apache PDFBox | Apache-2.0 | |
+| Tesseract, Tesseract4Android, Tess4J, model tessdata_fast | Apache-2.0 | |
+| AndroidX, Jetpack Compose, Media3, Compose Multiplatform | Apache-2.0 | |
+| TwelveMonkeys ImageIO | BSD-3-Clause | Versi Windows |
+
+</details>
+
+Konsep dan desain donatnya terinspirasi [Filee](https://github.com/KnifeLemon/Filee) © Myeonggu Kim (KnifeLemon), MIT. Konverta bukan aplikasi resmi Filee.
