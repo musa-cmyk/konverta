@@ -43,7 +43,7 @@ Kertas yang miring diluruskan otomatis, dan sudutnya bisa digeser sendiri. Video
   <img src="docs/gambar/windows-gelap.webp" width="330" alt="Pilihan format video di Windows, tema gelap">
 </p>
 
-<sub>Layar diambil dari Konverta 1.1.41 yang berjalan. Lembar "Menanam Kangkung" dan videonya adalah contoh buatan sendiri.</sub>
+<sub>Layar diambil langsung dari Konverta 1.1.41. Lembar "Menanam Kangkung" dan videonya adalah contoh buatan sendiri.</sub>
 
 ## Fitur
 
