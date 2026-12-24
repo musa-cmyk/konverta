@@ -13,8 +13,8 @@ permissions:
 env:
   UNDUH: https://github.com/musa-cmyk/konverta/releases/latest/download
   # Where the "Scan" slice and the "Pilih file" button are (the donut is one drawing, it has no separate buttons).
-  IRISAN_SCAN: "0,0"
-  PILIH: "0,0"
+  IRISAN_SCAN: "237,1455"
+  PILIH: "272,303"
   IRISAN_SCAN_WIN: "0,0"
 
 jobs:
@@ -62,11 +62,10 @@ jobs:
           Expand-Archive k.zip -DestinationPath C:\k
           $ff = Get-ChildItem C:\k -Recurse -Filter ffmpeg.exe | Select-Object -First 1
           & $ff.FullName -v error -f lavfi -i "gradients=s=1280x720:d=48:c0=0x177a5a:c1=0x3d3591:speed=0.01" -f lavfi -i "sine=330:d=48" -pix_fmt yuv420p -c:a aac "uji/contoh/Video kebun sekolah.mp4"
-          foreach ($r in @(@(2560,1600), @(2560,1440), @(1920,1200), @(1920,1080))) { try { Set-DisplayResolution -Width $r[0] -Height $r[1] -Force -ErrorAction Stop; Start-Sleep 2; Get-DisplayResolution; break } catch { "tidak bisa $r" } }
       - name: Potret
         shell: pwsh
         run: |
-          pip install -q pyautogui pyperclip pillow
+          pip install -q pyautogui pyperclip pillow pywin32
           $exe = Get-ChildItem C:\k -Recurse -Filter Konverta.exe | Select-Object -First 1
           python uji/potret_windows.py $exe.FullName uji/contoh potret
       - name: Cetak gambar ke log

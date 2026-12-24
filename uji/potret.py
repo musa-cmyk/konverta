@@ -56,7 +56,7 @@ if x:
     sh("pull", "/sdcard/Download/Konverta", f"{OUT}/")
 
 start(); pick("Video kebun sekolah.mp4"); shot("5-video")
-if find("Potong[^\"]*"): print("potong:", find("Potong[^\"]*"))
+p = find("Potong dulu"); shell(f"input tap 915 {p[1] + 18}"); time.sleep(3); shot("5b-potong")
 start(); tap("Bagikan aplikasi"); time.sleep(2); shot("6-bagikan")
 shell("cmd uimode night yes"); time.sleep(3); clean_bar(); start(); pick("Video kebun sekolah.mp4"); shot("7-gelap")
 print(re.findall(r'(?:text|content-desc)="([^"]+)"', ui()))
