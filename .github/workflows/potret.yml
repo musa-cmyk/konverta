@@ -15,7 +15,7 @@ env:
   # Where the "Scan" slice and the "Pilih file" button are (the donut is one drawing, it has no separate buttons).
   IRISAN_SCAN: "237,1455"
   PILIH: "272,303"
-  IRISAN_SCAN_WIN: "0,0"
+  IRISAN_SCAN_WIN: "161,643"
 
 jobs:
   hp:
