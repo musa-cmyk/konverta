@@ -4,4 +4,6 @@
     <external-files-path name="app_downloads" path="." />
     <!-- Photos taken with the camera button (deleted after a day). -->
     <cache-path name="camera" path="camera/" />
+    <!-- The copy of the APK handed to a friend (deleted after a day). -->
+    <cache-path name="bagikan" path="bagikan/" />
 </paths>

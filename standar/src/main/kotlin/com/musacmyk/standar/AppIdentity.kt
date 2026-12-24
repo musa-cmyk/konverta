@@ -25,6 +25,13 @@ data class AppIdentity(
     val licenseUrl: String get() = "$repoUrl/blob/main/LICENSE"
     val noticeUrl: String get() = "$repoUrl/blob/main/NOTICE"
 
+    /**
+     * "Bagikan aplikasi": addresses that always download the newest version. The release job uploads the APK and the
+     * installer a second time under these fixed names.
+     */
+    val apkLink: String get() = "$repoUrl/releases/latest/download/$name.apk"
+    val installerLink: String get() = "$repoUrl/releases/latest/download/$name-Setup.msi"
+
     /** "Dibuat oleh musa-cmyk · Ruang Digital" (About screen, NOTICE). */
     val createdBy: String get() = "Dibuat oleh $author · $brand"
 

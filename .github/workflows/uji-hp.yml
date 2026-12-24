@@ -1,0 +1,68 @@
+name: Uji HP di emulator
+
+# On demand, or on uji/** branches: runs uji/hp.py in an Android emulator.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "uji/**" ]
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build (versi 1.1.0, supaya lonceng menawarkan update)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KONVERTA_KEYSTORE_BASE64 }}
+          KONVERTA_KEYSTORE_PASSWORD: ${{ secrets.KONVERTA_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/konverta-release.p12"
+            export KONVERTA_KEYSTORE="$RUNNER_TEMP/konverta-release.p12"
+          fi
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease -PndkVersion="$(basename "$NDK_DIR")" -PappVersion=1.1.0 -PappVersionCode=1
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene
+          script: python3 uji/hp.py app/build/outputs/apk/release/app-release.apk shots
+      - name: Cetak tangkapan layar kecil ke log
+        if: always()
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1
+          pip install -q pillow
+          ffmpeg -loglevel error -i shots/buka.mp4 -vf "select='gt(scene,0.0004)',scale=180:-2,tile=12x4" -fps_mode vfr -frames:v 1 shots/0-buka.png || true
+          python3 - <<'PY'
+          import glob, base64, io, os
+          from PIL import Image
+          for f in sorted(glob.glob("shots/*.png")):
+              im = Image.open(f).convert("RGB")
+              im.thumbnail((2200, 1700) if "buka" in f else (420, 940))
+              b = io.BytesIO(); im.save(b, "WEBP", quality=60)
+              t = base64.b64encode(b.getvalue()).decode()
+              for i in range(0, len(t), 3000): print(f"IMG|{os.path.basename(f)}|{i//3000}|{t[i:i+3000]}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/*

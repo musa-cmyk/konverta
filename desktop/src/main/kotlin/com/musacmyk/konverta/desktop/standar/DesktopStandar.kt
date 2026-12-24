@@ -83,7 +83,7 @@ data class StandarUi(
 )
 
 /** Extra screens that the menu bar and the main screen can both open. */
-enum class Panel { BELL, DONATE, ABOUT }
+enum class Panel { BELL, SHARE, DONATE, ABOUT }
 
 /** Bell (notifications + updates) and donation state, same behaviour as the phone. */
 class StandarModel {

@@ -70,4 +70,18 @@ class StandarTest {
     dt += DonationPrompt.SNOOZE_MS; check("ask again after 30 days", p.recordSuccess())
     p.never(); dt += 10 * DonationPrompt.SNOOZE_MS; check("never again", !p.recordSuccess())
     }
+
+    /** The fixed-name copies for "Bagikan aplikasi" must never be what the bell downloads, whatever their order. */
+    @kotlin.test.Test
+    fun updateIgnoresFixedNames() {
+        val names = listOf("Konverta.apk", "Konverta-Setup.msi", "Konverta-1.1.40.apk", "Konverta-Setup-1.1.40.msi")
+        for (order in listOf(names, names.reversed())) {
+            val r = Release("1.1.40", "", "", "", "", order.map { ReleaseAsset(it, "https://x/$it") })
+            kotlin.test.assertEquals("Konverta-1.1.40.apk", Feed.assetFor(r, Platform.ANDROID)?.name)
+            kotlin.test.assertEquals("Konverta-Setup-1.1.40.msi", Feed.assetFor(r, Platform.WINDOWS)?.name)
+        }
+        val app = AppIdentity("konverta", "Konverta", "konverta", "musa-cmyk", "Ruang Digital")
+        kotlin.test.assertEquals("https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta.apk", app.apkLink)
+        kotlin.test.assertEquals("https://github.com/musa-cmyk/konverta/releases/latest/download/Konverta-Setup.msi", app.installerLink)
+    }
 }
