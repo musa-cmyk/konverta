@@ -1,0 +1,80 @@
+name: Potret layar untuk README
+
+# Photographs the released apps (phone in an emulator, Windows on a real Windows machine) with our own sample files.
+# Manual, or by pushing to a potret/** branch. The pictures are in the artifacts; docs/gambar/susun.py arranges them.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "potret/**" ]
+
+permissions:
+  contents: read
+
+env:
+  UNDUH: https://github.com/musa-cmyk/konverta/releases/latest/download
+  # Where the "Scan" slice and the "Pilih file" button are (the donut is one drawing, it has no separate buttons).
+  IRISAN_SCAN: "0,0"
+  PILIH: "0,0"
+  IRISAN_SCAN_WIN: "0,0"
+
+jobs:
+  hp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rilis terbaru dan bahan contoh
+        run: |
+          curl -sSfL -o Konverta.apk "$UNDUH/Konverta.apk"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffmpeg -v error -f lavfi -i "gradients=s=1280x720:d=48:c0=0x177a5a:c1=0x3d3591:speed=0.01" -f lavfi -i "sine=330:d=48" -pix_fmt yuv420p -c:a aac "uji/contoh/Video kebun sekolah.mp4"
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 6000M
+          script: python3 uji/potret.py Konverta.apk uji/contoh potret
+      - name: Cetak gambar ke log
+        if: always()
+        run: pip install -q pillow && python3 uji/cetak.py potret
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: potret-hp
+          path: potret/*
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rilis terbaru dan bahan contoh
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R musa-cmyk/konverta -p "Konverta-Windows-Portable-*.zip" -O k.zip
+          Expand-Archive k.zip -DestinationPath C:\k
+          $ff = Get-ChildItem C:\k -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          & $ff.FullName -v error -f lavfi -i "gradients=s=1280x720:d=48:c0=0x177a5a:c1=0x3d3591:speed=0.01" -f lavfi -i "sine=330:d=48" -pix_fmt yuv420p -c:a aac "uji/contoh/Video kebun sekolah.mp4"
+          foreach ($r in @(@(2560,1600), @(2560,1440), @(1920,1200), @(1920,1080))) { try { Set-DisplayResolution -Width $r[0] -Height $r[1] -Force -ErrorAction Stop; Start-Sleep 2; Get-DisplayResolution; break } catch { "tidak bisa $r" } }
+      - name: Potret
+        shell: pwsh
+        run: |
+          pip install -q pyautogui pyperclip pillow
+          $exe = Get-ChildItem C:\k -Recurse -Filter Konverta.exe | Select-Object -First 1
+          python uji/potret_windows.py $exe.FullName uji/contoh potret
+      - name: Cetak gambar ke log
+        if: always()
+        shell: bash
+        run: python uji/cetak.py potret
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: potret-windows
+          path: potret/*
