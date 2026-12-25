@@ -238,7 +238,7 @@ object DocScanner {
             if (score >= 0.55 && total > bestScore) { best = q; bestScore = total }
         }
         val q = best ?: return null
-        return inset(Quad(DoubleArray(4) { (q.x[it] + 0.5) / scale }, DoubleArray(4) { (q.y[it] + 0.5) / scale }), 0.004)
+        return inset(Quad(DoubleArray(4) { (q.x[it] + 0.5) / scale }, DoubleArray(4) { (q.y[it] + 0.5) / scale }), 0.008)
     }
 
     /** Candidate outlines, found on a half-size copy: bright areas at several levels, and areas enclosed by sharp steps. */
