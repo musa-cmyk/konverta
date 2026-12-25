@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -242,7 +243,9 @@ fun main() = application {
     val model = remember { AppModel() }
     val standar = remember { StandarModel() }
     val windowState = rememberWindowState(size = DpSize(560.dp, 860.dp))
-    Window(onCloseRequest = ::exitApplication, title = "Konverta", state = windowState) {
+    @Suppress("DEPRECATION")
+    val icon = painterResource("konverta.png")
+    Window(onCloseRequest = ::exitApplication, title = "Konverta", icon = icon, state = windowState) {
         MenuBar {
             Menu("Bantuan", mnemonic = 'B') {
                 Item("Notifikasi", onClick = { standar.panel = Panel.BELL })

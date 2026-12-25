@@ -149,6 +149,29 @@ class EngineTest {
         return img
     }
 
+    /** A dark shadow over any corner must not move the corners that are found; a desk without paper has none. */
+    @Test
+    fun scanFindsPageInShadow() {
+        fun shaded(img: BufferedImage, cx: Float, cy: Float) = img.also {
+            it.createGraphics().apply {
+                paint = java.awt.RadialGradientPaint(cx, cy, 620f, floatArrayOf(0f, 1f), arrayOf(Color(0, 0, 0, 135), Color(0, 0, 0, 0)))
+                fillRect(0, 0, it.width, it.height); dispose()
+            }
+        }
+        fun find(img: BufferedImage) =
+            DocScanner.findPage(DocScanner.Picture(img.width, img.height, img.getRGB(0, 0, img.width, img.height, null, 0, img.width)))
+        val x = listOf(560, 1300, 1360, 430)
+        val y = listOf(120, 200, 1300, 1220)
+        for (i in 0 until 4) {
+            val q = find(shaded(photoOfPage(), x[i].toFloat(), y[i].toFloat()))
+            assertTrue(q != null, "page found with corner $i in the shade")
+            for (k in 0 until 4) assertTrue(kotlin.math.hypot(q!!.x[k] - x[k], q.y[k] - y[k]) < 35, "shade at $i, corner $k: ${q.x[k]}, ${q.y[k]}")
+        }
+        val desk = BufferedImage(1200, 1600, BufferedImage.TYPE_INT_RGB)
+        desk.createGraphics().apply { color = Color(150, 130, 105); fillRect(0, 0, 1200, 1600); dispose() }
+        assertTrue(find(shaded(desk, 300f, 1300f)) == null, "no page on an empty desk")
+    }
+
     @Test
     fun scanPhotoToPdfAndJpg() = runBlocking {
         val photo = File(dir, "foto halaman.jpg")

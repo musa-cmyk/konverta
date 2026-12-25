@@ -2,6 +2,7 @@ package com.musacmyk.konverta.convert
 
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -215,15 +216,65 @@ object DocScanner {
                 gray[y * w + x] = brightness(sx, sy)
             }
         }
-        val blurred = boxBlur(gray, w, h, max(2, w / 120))
-        val t = otsu(blurred)
-        val mask = BooleanArray(w * h) { blurred[it] > t }
-        // A thin border so paper touching the frame edge does not merge with a bright edge band.
-        val region = largestRegion(mask, w, h) ?: return null
-        val area = region.size.toDouble() / (w * h)
-        if (area < 0.15) return null
+        // A sheet differs from the desk by a sharp step on all four sides, a shadow only by a soft one. So: collect
+        // possible outlines in several ways, keep the one whose sides really lie on such a step, then pull it tight.
+        // Steps are compared as ratios (logarithms), which stay the same in the shade.
+        val soft = boxBlur(gray, w, h, 1)
+        val log = FloatArray(w * h) { LOG[soft[it]] }
+        var best: Quad? = null
+        var bestScore = 0.0
+        for (c in outlines(gray, w, h)) {
+            var q = c
+            var score = support(log, w, h, q)
+            for (reach in intArrayOf(max(w, h) / 24, max(w, h) / 60)) {
+                val tight = tighten(log, w, h, q, reach) ?: continue
+                val s = support(log, w, h, tight)
+                if (s >= score) { q = tight; score = s }
+            }
+            val share = q.area() / (w.toDouble() * h)
+            if (share < 0.15 || share > 0.985 || !isConvex(q)) continue
+            // Of equally clear outlines the larger one: the smaller is a part of the page.
+            val total = score * (0.8 + 0.2 * share)
+            if (score >= 0.55 && total > bestScore) { best = q; bestScore = total }
+        }
+        val q = best ?: return null
+        return inset(Quad(DoubleArray(4) { (q.x[it] + 0.5) / scale }, DoubleArray(4) { (q.y[it] + 0.5) / scale }), 0.004)
+    }
 
-        var tl = -1; var tr = -1; var br = -1; var bl = -1
+    /** Candidate outlines, found on a half-size copy: bright areas at several levels, and areas enclosed by sharp steps. */
+    private fun outlines(gray: IntArray, w: Int, h: Int): List<Quad> {
+        val sw = w / 2; val sh = h / 2
+        val small = IntArray(sw * sh) { i ->
+            val o = (i / sw) * 2 * w + (i % sw) * 2
+            (gray[o] + gray[o + 1] + gray[o + w] + gray[o + w + 1]) / 4
+        }
+        val blurred = boxBlur(small, sw, sh, 1)
+        val out = ArrayList<Quad>()
+        fun add(mask: BooleanArray) {
+            val region = largestRegion(mask, sw, sh) ?: return
+            if (region.size < 0.12 * sw * sh) return
+            val q = corners(region, sw)
+            val doubled = Quad(DoubleArray(4) { q.x[it] * 2 + 0.5 }, DoubleArray(4) { q.y[it] * 2 + 0.5 })
+            if (isConvex(doubled) && region.size > 0.6 * q.area()) out += doubled
+        }
+        val t = otsu(blurred)
+        for (f in doubleArrayOf(1.0, 0.85, 0.7, 0.58, 0.47, 1.15)) { val level = (t * f).toInt(); add(BooleanArray(sw * sh) { blurred[it] > level }) }
+        // Relative brightness: each pixel against its wide surroundings, so a shaded corner still counts as paper.
+        val around = boxBlur(blurred, sw, sh, max(sw, sh) / 5)
+        for (f in intArrayOf(92, 80)) add(BooleanArray(sw * sh) { blurred[it] * 100 > around[it] * f })
+        // Sharp steps as walls: the page is the largest area they enclose.
+        val step = FloatArray(sw * sh)
+        for (y in 1 until sh - 1) for (x in 1 until sw - 1) {
+            val i = y * sw + x
+            step[i] = hypot(LOG[blurred[i + 1]] - LOG[blurred[i - 1]], LOG[blurred[i + sw]] - LOG[blurred[i - sw]])
+        }
+        for (wall in floatArrayOf(0.10f, 0.16f, 0.25f)) add(BooleanArray(sw * sh) { step[it] < wall })
+        return out
+    }
+
+    /** The outermost points of an area in the four diagonal directions. */
+    private fun corners(region: IntArray, w: Int): Quad {
+        var tl = 0; var tr = 0; var br = 0; var bl = 0
         var tlV = Int.MAX_VALUE; var trV = Int.MIN_VALUE; var brV = Int.MIN_VALUE; var blV = Int.MAX_VALUE
         for (i in region) {
             val x = i % w; val y = i / w
@@ -233,16 +284,98 @@ object DocScanner {
             if (x - y < blV) { blV = x - y; bl = i }
         }
         val idx = intArrayOf(tl, tr, br, bl)
-        val q = Quad(
-            DoubleArray(4) { (idx[it] % w + 0.5) / scale },
-            DoubleArray(4) { (idx[it] / w + 0.5) / scale },
-        )
-        val quadShare = q.area() / (width.toDouble() * height)
-        // The paper must fill most of the region we found (a rectangle-ish blob), and not simply be the frame.
-        val fill = region.size / (q.area() * scale * scale)
-        if (quadShare < 0.15 || quadShare > 0.985 || fill < 0.80 || !isConvex(q)) return null
-        return inset(q, 0.008)
+        return Quad(DoubleArray(4) { (idx[it] % w).toDouble() }, DoubleArray(4) { (idx[it] / w).toDouble() })
     }
+
+    /** How much brighter it is just inside than just outside, [off] pixels further out than the point given. */
+    private fun rise(log: FloatArray, w: Int, h: Int, x: Double, y: Double, nx: Double, ny: Double, off: Int): Float {
+        var inner = 0f; var outer = 0f
+        for (d in 1..3) {
+            val ix = (x + nx * (off - d)).roundToInt(); val iy = (y + ny * (off - d)).roundToInt()
+            val ox = (x + nx * (off + d)).roundToInt(); val oy = (y + ny * (off + d)).roundToInt()
+            if (ix !in 0 until w || iy !in 0 until h || ox !in 0 until w || oy !in 0 until h) return 0f
+            inner += log[iy * w + ix]; outer += log[oy * w + ox]
+        }
+        return (inner - outer) / 3
+    }
+
+    private const val SAMPLES = 40
+
+    /** 0–1: the share of each side that lies on a clear bright-to-dark step; the weakest side counts double. */
+    private fun support(log: FloatArray, w: Int, h: Int, q: Quad): Double {
+        var sum = 0.0; var least = 1.0
+        for (s in 0 until 4) {
+            val e = (s + 1) % 4
+            val dx = q.x[e] - q.x[s]; val dy = q.y[e] - q.y[s]
+            val len = max(1.0, hypot(dx, dy))
+            val nx = dy / len; val ny = -dx / len // outward, the corners run clockwise
+            var hits = 0.0
+            for (k in 1..SAMPLES) {
+                val f = k / (SAMPLES + 1.0)
+                var r = 0f
+                for (off in -2..2) r = max(r, rise(log, w, h, q.x[s] + dx * f, q.y[s] + dy * f, nx, ny, off))
+                hits += min(1.0, r / 0.16)
+            }
+            val side = hits / SAMPLES
+            sum += side; least = min(least, side)
+        }
+        return (sum + least) / 5
+    }
+
+    /** Moves every side onto the strongest step within [reach] pixels, ignoring points that do not fit a straight line. */
+    private fun tighten(log: FloatArray, w: Int, h: Int, q: Quad, reach: Int): Quad? {
+        val a = DoubleArray(4); val b = DoubleArray(4); val c = DoubleArray(4) // a·x + b·y = c
+        for (s in 0 until 4) {
+            val e = (s + 1) % 4
+            val dx = q.x[e] - q.x[s]; val dy = q.y[e] - q.y[s]
+            val len = hypot(dx, dy)
+            if (len < 20) return null
+            val nx = dy / len; val ny = -dx / len
+            val at = ArrayList<DoubleArray>() // position along the side, offset, strength
+            for (k in 1..SAMPLES) {
+                val f = k / (SAMPLES + 1.0)
+                val x = q.x[s] + dx * f; val y = q.y[s] + dy * f
+                var top = 0.07f; var where = 0; var found = false
+                for (off in -reach..reach) {
+                    val r = rise(log, w, h, x, y, nx, ny, off)
+                    if (r > top) { top = r; where = off; found = true }
+                }
+                if (found) at += doubleArrayOf(f, where.toDouble(), top.toDouble())
+            }
+            if (at.size < SAMPLES / 3) { a[s] = nx; b[s] = ny; c[s] = nx * q.x[s] + ny * q.y[s]; continue }
+            // The straight line through two of the points that most of the others agree with.
+            var m = 0.0; var n = 0.0; var most = -1.0
+            for (i in at.indices) for (j in i + 5 until at.size step 3) {
+                val slope = (at[j][1] - at[i][1]) / (at[j][0] - at[i][0])
+                val start = at[i][1] - slope * at[i][0]
+                var votes = 0.0
+                for (p in at) if (abs(p[1] - start - slope * p[0]) < 1.6) votes += min(p[2], 0.3)
+                if (votes > most) { most = votes; m = slope; n = start }
+            }
+            if (most < 0) return null
+            // Least squares over the points that agree.
+            var sw = 0.0; var sx = 0.0; var sy = 0.0; var sxx = 0.0; var sxy = 0.0
+            for (p in at) if (abs(p[1] - n - m * p[0]) < 1.6) { sw++; sx += p[0]; sy += p[1]; sxx += p[0] * p[0]; sxy += p[0] * p[1] }
+            val det = sw * sxx - sx * sx
+            if (sw >= 4 && abs(det) > 1e-6) { m = (sw * sxy - sx * sy) / det; n = (sy - m * sx) / sw }
+            val x1 = q.x[s] + nx * n; val y1 = q.y[s] + ny * n
+            val x2 = q.x[e] + nx * (n + m); val y2 = q.y[e] + ny * (n + m)
+            a[s] = y2 - y1; b[s] = x1 - x2; c[s] = a[s] * x1 + b[s] * y1
+        }
+        val x = DoubleArray(4); val y = DoubleArray(4)
+        for (k in 0 until 4) {
+            val s = (k + 3) % 4 // corner k is where the side before it meets side k
+            val det = a[s] * b[k] - a[k] * b[s]
+            if (abs(det) < 1e-9) return null
+            x[k] = (c[s] * b[k] - c[k] * b[s]) / det
+            y[k] = (a[s] * c[k] - a[k] * c[s]) / det
+            if (x[k] < -0.03 * w || x[k] > 1.03 * w || y[k] < -0.03 * h || y[k] > 1.03 * h) return null
+            x[k] = x[k].coerceIn(0.0, w - 1.0); y[k] = y[k].coerceIn(0.0, h - 1.0)
+        }
+        return Quad(x, y).takeIf { isConvex(it) }
+    }
+
+    private val LOG = FloatArray(256) { ln(it + 6f) }
 
     /** Pulls each corner a little toward the centre so no sliver of the table is left at the edges. */
     private fun inset(q: Quad, f: Double): Quad {
