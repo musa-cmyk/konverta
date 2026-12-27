@@ -53,6 +53,7 @@ import com.musacmyk.konverta.desktop.engine.DesktopConverters
 import com.musacmyk.konverta.desktop.engine.DesktopImages
 import com.musacmyk.konverta.desktop.engine.Outcome
 import com.musacmyk.konverta.desktop.standar.PrefsStore
+import com.musacmyk.konverta.desktop.standar.kredit
 import com.musacmyk.konverta.scan.ScanEditor
 import com.musacmyk.konverta.scan.ScanModel
 import com.musacmyk.konverta.scan.ScanOutput
@@ -392,7 +393,7 @@ private fun Header(unread: Int, onBell: () -> Unit, onShare: () -> Unit) {
             ShareButton(onShare)
             BellButton(unread, onBell)
         }
-        Text(KONVERTA.byline, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+        Text(kredit(KONVERTA.byline, KONVERTA), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
         Text("Seret file ke sini, klik format, selesai. Semua file diproses di komputer ini, tidak pernah diunggah.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
     }
@@ -546,7 +547,7 @@ private fun Footer(onDonate: () -> Unit, onAbout: () -> Unit) {
             TextButton(onClick = onDonate) { Text("☕ Dukung Pengembang") }
             TextButton(onClick = onAbout) { Text("Tentang") }
         }
-        Text("${KONVERTA.createdBy} · GPL-3.0-or-later",
+        Text(kredit("${KONVERTA.createdBy} · GPL-3.0-or-later", KONVERTA),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
         Spacer(Modifier.height(2.dp))
     }

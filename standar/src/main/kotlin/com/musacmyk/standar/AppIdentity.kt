@@ -13,6 +13,8 @@ data class AppIdentity(
     val repo: String,
     val author: String,
     val brand: String,
+    /** Opened by a tap on the brand name in the attribution. */
+    val brandUrl: String = "https://ruangdigital-id.vercel.app/",
     val owner: String = "musa-cmyk",
     /** Built-in donation links, used when meta/info.json cannot be fetched. */
     val saweria: String = "https://saweria.co/pixeldev",
@@ -35,6 +37,6 @@ data class AppIdentity(
     /** "Dibuat oleh musa-cmyk · Ruang Digital" (About screen, NOTICE). */
     val createdBy: String get() = "Dibuat oleh $author · $brand"
 
-    /** "by musa-cmyk" (small line on the main screen). */
-    val byline: String get() = "by $author"
+    /** "by musa-cmyk · Ruang Digital" (small line on the main screen). */
+    val byline: String get() = "by $author · $brand"
 }

@@ -57,7 +57,7 @@ fun AboutSheet(
                 Text(app.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text("Versi $version", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(4.dp))
-                Text(app.createdBy, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(kredit(app.createdBy, app), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("Gratis, tanpa iklan, open source.", style = MaterialTheme.typography.bodySmall)
             }
             OutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth()) { Text("Periksa pembaruan") }

@@ -70,6 +70,7 @@ import com.musacmyk.konverta.scan.ScanEditor
 import com.musacmyk.konverta.model.InputFile
 import com.musacmyk.konverta.model.Kind
 import com.musacmyk.konverta.model.ResultItem
+import com.musacmyk.konverta.standar.kredit
 
 @Composable
 fun KonvertaApp(vm: MainViewModel, standar: StandarViewModel, onPickFiles: () -> Unit, onCamera: () -> Unit, popups: Boolean = true) {
@@ -224,7 +225,7 @@ private fun Header(unread: Int, onBell: () -> Unit, onShare: () -> Unit) {
             ShareButton(onShare)
             BellButton(unread, onBell)
         }
-        Text(KONVERTA.byline, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+        Text(kredit(KONVERTA.byline, KONVERTA), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
         Text(
             "Pilih file, ketuk format, selesai. Semua file diproses di HP, tidak pernah diunggah.",
             style = MaterialTheme.typography.bodyMedium,
@@ -405,7 +406,7 @@ private fun Footer(onDonate: () -> Unit, onAbout: () -> Unit) {
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            "${KONVERTA.createdBy} · GPL-3.0-or-later",
+            kredit("${KONVERTA.createdBy} · GPL-3.0-or-later", KONVERTA),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
         )

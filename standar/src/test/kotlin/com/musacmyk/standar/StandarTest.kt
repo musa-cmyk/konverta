@@ -17,7 +17,7 @@ class StandarTest {
     @Test
     fun everything() {
     val app = AppIdentity("konverta", "Konverta", "konverta", "musa-cmyk", "Ruang Digital")
-    check("identity", app.createdBy == "Dibuat oleh musa-cmyk · Ruang Digital" && app.byline == "by musa-cmyk")
+    check("identity", app.createdBy == "Dibuat oleh musa-cmyk · Ruang Digital" && app.byline == "by musa-cmyk · Ruang Digital")
     check("semver", SemVer.compare("1.1.16", "v1.1.9") > 0 && SemVer.compare("1.2", "1.2.0") == 0 && !SemVer.isNewer("build-15", "1.1.0") && SemVer.isNewer("v1.1.20", "1.1.16"))
     val info = java.io.File(System.getProperty("infoJson")).readText()
     // The real meta/info.json must always parse: unique, non-empty ids and titles, a known type.
