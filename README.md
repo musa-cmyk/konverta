@@ -8,6 +8,8 @@
 
 # Konverta
 
+**Bahasa Indonesia** · [English](docs/README.en.md)
+
 Ubah format video, audio, foto, dan PDF, atau jadikan foto dokumen sebagai scan yang rapi. Semua file diproses di perangkatmu dan tidak pernah diunggah. Gratis, tanpa iklan, dan open source.
 
 Dibuat oleh **musa-cmyk · Ruang Digital** · [Dukung pengembangan](https://saweria.co/pixeldev) · [Lisensi GPL-3.0-or-later + NOTICE](#lisensi)
